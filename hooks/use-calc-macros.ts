@@ -6,14 +6,6 @@ const getBmiCategory = (bmi: number): string => {
     return 'Obese';
 };
 
-// Recommended exercise minutes based on goal and BMI
-const getRecommendedExerciseMin = (goal: string, bmi: number): number => {
-    if (goal === 'cut' || bmi >= 30) return 60;
-    if (goal === 'cut' || bmi >= 25) return 45;
-    if (goal === 'bulk') return 30;
-    return 30; // maintain
-};
-
 export const calcMacros = (user: any) => {
     // Validate required fields
     if (!user.weight_kg || !user.height_cm || !user.age) {
@@ -27,7 +19,6 @@ export const calcMacros = (user: any) => {
             tdee: 2000,
             bmi: 0,
             bmiCategory: 'Unknown',
-            recommendedExerciseMin: 30,
         };
     }
 
@@ -55,8 +46,7 @@ export const calcMacros = (user: any) => {
 
     const tdee = bmr * factor;
 
-    // Recommended exercise minutes
-    const recommendedExerciseMin = getRecommendedExerciseMin(user.goal || 'maintain', bmi);
+
 
     // Adjust for goal
     let target: number;
@@ -91,6 +81,5 @@ export const calcMacros = (user: any) => {
         tdee: Math.round(tdee * 10) / 10,
         bmi: Math.round(bmi * 10) / 10,
         bmiCategory,
-        recommendedExerciseMin,
     };
 }

@@ -1,75 +1,68 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider } from '@react-navigation/native';
 import { AuthProvider } from '../context/AuthContext';
+import { ThemeProvider, useThemeContext } from '../context/ThemeContext';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
-import React, { useEffect } from 'react';
-import { Alert, View, StyleSheet, Text } from 'react-native';
-import * as Updates from 'expo-updates';
+import React from 'react';
+import { View } from 'react-native';
+
+import { ThemeToggle } from '../components/ThemeToggle';
+import { Colors } from '../constants/Colors';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
 function RootLayoutContent() {
-  const colorScheme = useColorScheme();
-  // Removed isProfileModalVisible state
-  // Removed useAuth hook
+  const { theme } = useThemeContext();
 
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-        if (!__DEV__) {
-          try {
-          const { isAvailable } = await Updates.checkForUpdateAsync();
-          if (isAvailable) {
-            Alert.alert(
-              'Update Available',
-              'A new app update is available. Apply it now?',
-              [
-                { text: 'Later', style: 'cancel' },
-                { text: 'Update', onPress: () => Updates.fetchUpdateAsync().then(() => Updates.reloadAsync()) }
-              ]
-            );
-          }
-          } catch (error) {
-            console.warn('Failed to check for updates:', error);
-          }
-      }
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, []);
+  const navTheme = {
+    ...(theme === 'dark' ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(theme === 'dark' ? DarkTheme.colors : DefaultTheme.colors),
+      background: Colors[theme].background,
+      card: Colors[theme].card,
+      text: Colors[theme].text,
+      border: Colors[theme].border,
+      primary: Colors[theme].primary,
+    },
+  };
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <View style={{ flex: 1 }}> {/* Use a simple View for the root layout */}
-        
-          <Stack>
-            <Stack.Screen 
-              name="(tabs)" 
-              options={{ headerShown: false }} 
-            />
-            <Stack.Screen name="login" options={{ title: 'Login' }} />
-            <Stack.Screen name="register" options={{ title: 'Register' }} />
-            <Stack.Screen name="complete-profile" options={{ title: 'Complete Profile' }} />
-            <Stack.Screen name="profile-details" options={{ title: 'Profile Details' }} />
-            <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-          </Stack>
-          
-        </View>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <NavigationThemeProvider value={navTheme}>
+      <View style={{ flex: 1, backgroundColor: Colors[theme].background }}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: Colors[theme].card },
+            headerTintColor: Colors[theme].text,
+            headerRight: () => <ThemeToggle size={18} style={{ width: 38, height: 38, borderRadius: 19, marginRight: 8 }} />,
+          }}
+        >
+          <Stack.Screen 
+            name="(tabs)" 
+            options={{ headerShown: false }} 
+          />
+          <Stack.Screen name="login" options={{ title: 'Login' }} />
+          <Stack.Screen name="register" options={{ title: 'Register' }} />
+          <Stack.Screen name="complete-profile" options={{ title: 'Complete Profile' }} />
+          <Stack.Screen name="profile-details" options={{ title: 'Profile Details' }} />
+          <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+        </Stack>
+      </View>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+    </NavigationThemeProvider>
   );
 }
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <RootLayoutContent />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <RootLayoutContent />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  // Removed rootContainer and globalProfileImageContainer styles as they are no longer needed here.
-});

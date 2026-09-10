@@ -7,17 +7,12 @@
     "icon": "./assets/images/icon.png",
     "scheme": "fitledger",
     "userInterfaceStyle": "automatic",
-    "updates": {
-      "enabled": true,
-      "fallbackToCacheTimeout": 0,
-      "checkAutomatically": "ON_LOAD",
-      "url": "https://u.expo.dev/4b9c87c3-e607-4264-8566-69d4341ec57b"
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rohan2510.Fitledger",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -60,7 +55,12 @@
         "projectId": "4b9c87c3-e607-4264-8566-69d4341ec57b"
       },
       "apiUrl": "http://localhost:8000/api"
-      
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4b9c87c3-e607-4264-8566-69d4341ec57b"
     }
   }
 }

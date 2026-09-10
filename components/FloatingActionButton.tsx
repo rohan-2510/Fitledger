@@ -1,5 +1,6 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { MaterialIcons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
@@ -17,10 +18,16 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
   onPress,
   icon = 'add',
   iconSize = 24,
-  iconColor = '#fff',
+  iconColor,
   style,
   position = 'right',
 }) => {
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
+  const styles = useMemo(() => getStyles(colors), [colors]);
+
+  const resolvedIconColor = iconColor || colors.background;
+
   const getPositionStyle = (): ViewStyle => {
     switch (position) {
       case 'left':
@@ -39,16 +46,16 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
       onPress={onPress}
       activeOpacity={0.8}
     >
-      <MaterialIcons name={icon} size={iconSize} color={iconColor} />
+      <MaterialIcons name={icon} size={iconSize} color={resolvedIconColor} />
     </TouchableOpacity>
   );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any) => StyleSheet.create({
   fab: {
     position: 'absolute',
     bottom: ThemeTokens.spacing.xl,
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     width: 56,
     height: 56,
     borderRadius: 28,

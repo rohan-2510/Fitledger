@@ -32,7 +32,6 @@ export type User = {
     bmiCategory: string;
     bmr: number;
     tdee: number;
-    recommendedExerciseMin: number;
   };
   monthly_budget?: number;
 };
@@ -125,7 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           profile_image_url: userData.profile_image_url,
           gender: userData.gender,
           // Ensure macros object has default values if null/undefined
-          macros: macros || { calories: 0, protein: 0, carbs: 0, fat: 0, bmi: 0, bmiCategory: 'Unknown', bmr: 0, tdee: 0, recommendedExerciseMin: 30 }, 
+          macros: macros || { calories: 0, protein: 0, carbs: 0, fat: 0, bmi: 0, bmiCategory: 'Unknown', bmr: 0, tdee: 0 }, 
           monthly_budget: userData.monthly_budget, 
         });
         setProfile({

@@ -1,27 +1,33 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { MaterialIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { ProfileImageDisplay } from '../components/ProfileImageDisplay';
 import { Colors } from '../constants/Colors';
-import { useRouter } from 'expo-router';
-import { useAuth } from '../context/AuthContext';
 import { ThemeTokens } from '../constants/ThemeTokens';
-import { MaterialIcons } from '@expo/vector-icons';
-
-// BMI color helper
-const getBmiColor = (category: string): string => {
-  switch (category) {
-    case 'Underweight': return '#3B82F6';
-    case 'Normal': return Colors.success;
-    case 'Overweight': return Colors.warning;
-    case 'Obese': return Colors.error;
-    default: return Colors.gray;
-  }
-};
+import { useAuth } from '../context/AuthContext';
 
 export default function ProfileDetailsScreen() {
   const router = useRouter();
   const { user, profile, isLoggedIn, signOut } = useAuth();
+  
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
+  const styles = useMemo(() => getStyles(colors), [colors]);
+
+  const getBmiColor = (category: string): string => {
+    switch (category) {
+      case 'Underweight': return '#3B82F6';
+      case 'Normal': return colors.success;
+      case 'Overweight': return colors.warning;
+      case 'Obese': return colors.error;
+      default: return colors.textSecondary;
+    }
+  };
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -40,120 +46,204 @@ export default function ProfileDetailsScreen() {
 
   const macros = user?.macros;
 
+  const renderDataRow = (label: string, value: string | number, icon: keyof typeof MaterialIcons.glyphMap) => (
+    <View style={styles.dataRow}>
+      <View style={styles.dataRowLeft}>
+        <View style={styles.iconBox}>
+          <MaterialIcons name={icon} size={18} color={colors.primary} />
+        </View>
+        <Text style={styles.dataLabel}>{label}</Text>
+      </View>
+      <Text style={styles.dataValue}>{value}</Text>
+    </View>
+  );
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-      {/* User Details Section */}
-      <Text style={styles.title}>User Details</Text>
-      <Text style={styles.label}>Name: <Text style={styles.value}>{user?.name || '—'}</Text></Text>
-      <Text style={styles.label}>Email: <Text style={styles.value}>{user?.email || '—'}</Text></Text>
-      <View style={styles.divider} />
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+        
+        {/* Header Profile Section */}
+        <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.profileHeader}>
+          <View style={styles.profileImageWrap}>
+            <ProfileImageDisplay size={100} profileImageUrl={user?.profile_image_url} />
+          </View>
+          <Text style={styles.userName}>{user?.name || 'User'}</Text>
+          <Text style={styles.userEmail}>{user?.email || 'No email provided'}</Text>
+        </Animated.View>
 
-      {/* Profile Details Section */}
-      <Text style={styles.title}>Profile Details</Text>
-      <Text style={styles.label}>Height: <Text style={styles.value}>{profile?.height ? `${profile.height} cm` : '—'}</Text></Text>
-      <Text style={styles.label}>Weight: <Text style={styles.value}>{profile?.weight ? `${profile.weight} kg` : '—'}</Text></Text>
-      <Text style={styles.label}>Age: <Text style={styles.value}>{profile?.age || '—'}</Text></Text>
-      <Text style={styles.label}>Gender: <Text style={styles.value}>{profile?.gender || '—'}</Text></Text>
-      <Text style={styles.label}>Activity Level: <Text style={styles.value}>{profile?.activityLevel || '—'}</Text></Text>
-      <Text style={styles.label}>Goal: <Text style={styles.value}>{profile?.goal || '—'}</Text></Text>
-      <View style={styles.divider} />
+        {/* Physical Profile */}
+        <Animated.View entering={FadeInDown.delay(100).springify()}>
+          <Text style={styles.sectionTitle}>Physical Profile</Text>
+          <Card style={styles.card}>
+            {renderDataRow('Age', profile?.age ? `${profile.age} yrs` : '—', 'cake')}
+            <View style={styles.divider} />
+            {renderDataRow('Gender', profile?.gender || '—', 'person')}
+            <View style={styles.divider} />
+            {renderDataRow('Height', profile?.height ? `${profile.height} cm` : '—', 'height')}
+            <View style={styles.divider} />
+            {renderDataRow('Weight', profile?.weight ? `${profile.weight} kg` : '—', 'monitor-weight')}
+          </Card>
+        </Animated.View>
 
-      {/* Body Metrics Section */}
-      {macros && macros.bmi > 0 && (
-        <>
-          <Text style={styles.title}>Body Metrics</Text>
-          <Card style={styles.metricsCard}>
-            {/* BMI Row */}
-            <View style={styles.metricRow}>
-              <View style={styles.metricLeft}>
-                <MaterialIcons name="monitor-weight" size={20} color={getBmiColor(macros.bmiCategory)} />
-                <Text style={styles.metricLabel}>BMI</Text>
-              </View>
-              <View style={styles.metricRight}>
-                <Text style={styles.metricValue}>{macros.bmi}</Text>
-                <View style={[styles.metricBadge, { backgroundColor: getBmiColor(macros.bmiCategory) + '20' }]}>
-                  <Text style={[styles.metricBadgeText, { color: getBmiColor(macros.bmiCategory) }]}>
-                    {macros.bmiCategory}
-                  </Text>
+        {/* Goals & Activity */}
+        <Animated.View entering={FadeInDown.delay(200).springify()}>
+          <Text style={styles.sectionTitle}>Goals & Activity</Text>
+          <Card style={styles.card}>
+            {renderDataRow('Goal', profile?.goal || '—', 'track-changes')}
+            <View style={styles.divider} />
+            {renderDataRow('Activity Level', profile?.activityLevel || '—', 'directions-run')}
+          </Card>
+        </Animated.View>
+
+        {/* Body Metrics Section */}
+        {macros && macros.bmi > 0 && (
+          <Animated.View entering={FadeInDown.delay(300).springify()}>
+            <Text style={styles.sectionTitle}>Health Metrics</Text>
+            <Card style={styles.card}>
+              <View style={styles.metricRow}>
+                <View style={styles.metricLeft}>
+                  <View style={[styles.iconBox, { backgroundColor: getBmiColor(macros.bmiCategory) + '20' }]}>
+                    <MaterialIcons name="monitor-weight" size={18} color={getBmiColor(macros.bmiCategory)} />
+                  </View>
+                  <Text style={styles.dataLabel}>BMI</Text>
+                </View>
+                <View style={styles.metricRight}>
+                  <Text style={styles.metricValue}>{macros.bmi}</Text>
+                  <View style={[styles.metricBadge, { backgroundColor: getBmiColor(macros.bmiCategory) + '20' }]}>
+                    <Text style={[styles.metricBadgeText, { color: getBmiColor(macros.bmiCategory) }]}>
+                      {macros.bmiCategory}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <View style={styles.metricDivider} />
+              <View style={styles.divider} />
 
-            {/* BMR Row */}
-            <View style={styles.metricRow}>
-              <View style={styles.metricLeft}>
-                <MaterialIcons name="favorite" size={20} color={Colors.error} />
-                <Text style={styles.metricLabel}>BMR</Text>
+              <View style={styles.metricRow}>
+                <View style={styles.metricLeft}>
+                  <View style={[styles.iconBox, { backgroundColor: colors.error + '20' }]}>
+                    <MaterialIcons name="favorite" size={18} color={colors.error} />
+                  </View>
+                  <Text style={styles.dataLabel}>BMR</Text>
+                </View>
+                <Text style={styles.metricValue}>{macros.bmr} <Text style={styles.metricSubValue}>kcal/day</Text></Text>
               </View>
-              <Text style={styles.metricValue}>{macros.bmr} kcal/day</Text>
-            </View>
+            </Card>
+          </Animated.View>
+        )}
 
-
-            {/* Recommended Exercise Row */}
-            <View style={styles.metricRow}>
-              <View style={styles.metricLeft}>
-                <MaterialIcons name="directions-run" size={20} color={Colors.primary} />
-                <Text style={styles.metricLabel}>Recommended Exercise</Text>
+        {/* Recommended Daily Intake */}
+        <Animated.View entering={FadeInDown.delay(400).springify()}>
+          <Text style={styles.sectionTitle}>Daily Targets</Text>
+          <Card style={styles.card}>
+            <View style={styles.macroGrid}>
+              <View style={styles.macroBox}>
+                <Text style={styles.macroBoxLabel}>Calories</Text>
+                <Text style={[styles.macroBoxValue, { color: colors.primary }]}>{macros?.calories ?? '—'}</Text>
               </View>
-              <Text style={styles.metricValue}>{macros.recommendedExerciseMin} min/day</Text>
+              <View style={styles.macroBox}>
+                <Text style={styles.macroBoxLabel}>Protein</Text>
+                <Text style={[styles.macroBoxValue, { color: colors.protein }]}>{macros?.protein ?? '—'}g</Text>
+              </View>
+              <View style={styles.macroBox}>
+                <Text style={styles.macroBoxLabel}>Carbs</Text>
+                <Text style={[styles.macroBoxValue, { color: colors.carbs }]}>{macros?.carbs ?? '—'}g</Text>
+              </View>
+              <View style={styles.macroBox}>
+                <Text style={styles.macroBoxLabel}>Fat</Text>
+                <Text style={[styles.macroBoxValue, { color: colors.fat }]}>{macros?.fat ?? '—'}g</Text>
+              </View>
             </View>
           </Card>
-          <View style={styles.divider} />
-        </>
-      )}
+        </Animated.View>
 
-      {/* Recommended Daily Intake */}
-      <Text style={styles.title}>Recommended Daily Intake</Text>
-      <Text style={styles.label}>Calories: <Text style={styles.value}>{macros?.calories ?? '—'} kcal</Text></Text>
-      <Text style={styles.label}>Protein: <Text style={styles.value}>{macros?.protein ?? '—'} g</Text></Text>
-      <Text style={styles.label}>Carbs: <Text style={styles.value}>{macros?.carbs ?? '—'} g</Text></Text>
-      <Text style={styles.label}>Fat: <Text style={styles.value}>{macros?.fat ?? '—'} g</Text></Text>
+        {/* Actions */}
+        <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.actionsContainer}>
+          <Button title="Edit Profile" onPress={handleEditProfile} style={styles.actionButton} />
+          <Button title="Log Out" onPress={handleLogout} variant="outline" style={styles.actionButton} />
+        </Animated.View>
 
-      <Button title="Edit Profile" onPress={handleEditProfile} style={styles.actionButton} />
-      <Button title="Logout" onPress={handleLogout} variant="outline" style={styles.actionButton} />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   contentContainer: {
-    padding: ThemeTokens.spacing.xl,
-    paddingBottom: ThemeTokens.spacing.xl * 3,
+    padding: ThemeTokens.spacing.lg,
+    paddingTop: 60,
+    paddingBottom: 40,
   },
-  title: {
-    fontSize: ThemeTokens.typography.title,
+  profileHeader: {
+    alignItems: 'center',
+    marginBottom: ThemeTokens.spacing.xl,
+  },
+  profileImageWrap: {
+    padding: 4,
+    borderRadius: 99,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    marginBottom: 16,
+  },
+  userName: {
+    fontSize: ThemeTokens.typography.headline,
     fontWeight: '800',
-    marginBottom: ThemeTokens.spacing.md,
-    color: Colors.primary,
+    color: colors.text,
+    marginBottom: 4,
   },
-  label: {
+  userEmail: {
+    fontSize: ThemeTokens.typography.body,
+    color: colors.textSecondary,
+  },
+  sectionTitle: {
     fontSize: 16,
-    marginBottom: ThemeTokens.spacing.xs,
-    color: Colors.text,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 12,
+    marginTop: 8,
+    marginLeft: 4,
   },
-  value: {
+  card: {
+    padding: ThemeTokens.spacing.md,
+    marginBottom: ThemeTokens.spacing.lg,
+  },
+  dataRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  dataRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primaryMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dataLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: colors.text,
+  },
+  dataValue: {
+    fontSize: 15,
     fontWeight: '600',
-    color: Colors.primary,
+    color: colors.text,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.border,
-    marginVertical: ThemeTokens.spacing.lg,
-  },
-  actionButton: {
-    marginTop: ThemeTokens.spacing.md,
-  },
-
-  // Body Metrics Card
-  metricsCard: {
-    padding: ThemeTokens.spacing.lg,
-    marginBottom: 0,
+    backgroundColor: colors.border,
+    marginVertical: 4,
   },
   metricRow: {
     flexDirection: 'row',
@@ -164,33 +254,61 @@ const styles = StyleSheet.create({
   metricLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  metricLabel: {
-    fontSize: 15,
-    color: Colors.text,
+    gap: 12,
   },
   metricRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
   metricValue: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    color: Colors.text,
+    color: colors.text,
+  },
+  metricSubValue: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.textSecondary,
   },
   metricBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: ThemeTokens.radius.full,
   },
   metricBadgeText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  metricDivider: {
-    height: 1,
-    backgroundColor: Colors.border,
+  macroGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  macroBox: {
+    flex: 1,
+    minWidth: '40%',
+    backgroundColor: colors.cardHighlight,
+    padding: 16,
+    borderRadius: ThemeTokens.radius.md,
+    alignItems: 'center',
+  },
+  macroBoxLabel: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  macroBoxValue: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  actionsContainer: {
+    marginTop: 16,
+    gap: 12,
+  },
+  actionButton: {
+    width: '100%',
   },
 });

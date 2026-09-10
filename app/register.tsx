@@ -1,5 +1,6 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Colors } from '../constants/Colors';
@@ -15,6 +16,10 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
+  const styles = useMemo(() => getStyles(colors), [colors]);
 
   const handleRegister = async () => {
     if (!name || !email || !password || !confirmPassword) {
@@ -58,7 +63,7 @@ export default function RegisterScreen() {
       <TextInput
         style={styles.input}
         placeholder="John Doe"
-        placeholderTextColor={Colors.placeholder}
+        placeholderTextColor={colors.placeholder}
         value={name}
         onChangeText={setName}
       />
@@ -67,7 +72,7 @@ export default function RegisterScreen() {
       <TextInput
         style={styles.input}
         placeholder="you@example.com"
-        placeholderTextColor={Colors.placeholder}
+        placeholderTextColor={colors.placeholder}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -78,7 +83,7 @@ export default function RegisterScreen() {
       <TextInput
         style={styles.input}
         placeholder="Create a password"
-        placeholderTextColor={Colors.placeholder}
+        placeholderTextColor={colors.placeholder}
         secureTextEntry
         value={password}
         onChangeText={setPassword}
@@ -88,7 +93,7 @@ export default function RegisterScreen() {
       <TextInput
         style={styles.input}
         placeholder="Re-enter password"
-        placeholderTextColor={Colors.placeholder}
+        placeholderTextColor={colors.placeholder}
         secureTextEntry
         value={confirmPassword}
         onChangeText={setConfirmPassword}
@@ -108,47 +113,47 @@ export default function RegisterScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => router.replace('/(tabs)')}>
-        <Text style={[styles.secondaryText, { marginTop: 24 }]}>Skip for now</Text>
+        <Text style={[styles.secondaryText, { marginTop: 24, textAlign: 'center' }]}>Skip for now</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any) => StyleSheet.create({
   container: {
     flex: 1,
     padding: ThemeTokens.spacing.xl,
     justifyContent: 'center',
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
   title: {
     fontSize: ThemeTokens.typography.headline,
     fontWeight: '800',
-    color: Colors.primary,
+    color: colors.primary,
     marginBottom: ThemeTokens.spacing.xs,
   },
   subtitle: {
     fontSize: 16,
-    color: Colors.gray,
+    color: colors.textSecondary,
     marginBottom: ThemeTokens.spacing.xl,
   },
   label: {
     fontSize: 14,
-    color: Colors.gray,
+    color: colors.textSecondary,
     marginBottom: ThemeTokens.spacing.xs,
   },
   input: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: ThemeTokens.radius.lg,
     padding: ThemeTokens.spacing.md,
     marginBottom: ThemeTokens.spacing.md,
-    backgroundColor: '#fff',
-    color: "black",
+    backgroundColor: colors.cardHighlight,
+    color: colors.text,
   },
   error: {
     marginBottom: ThemeTokens.spacing.md,
-    color: "black",
+    color: colors.error,
   },
   primaryButton: {
     marginTop: ThemeTokens.spacing.sm,
@@ -159,10 +164,10 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     fontSize: 14,
-    color: "black",
+    color: colors.textSecondary,
   },
   linkText: {
     fontWeight: '600',
-    color: "black",
+    color: colors.primary,
   },
 });

@@ -2,7 +2,7 @@ import { User } from '../context/AuthContext';
 
 export interface HealthInsight {
   id: string;
-  type: 'nutrition' | 'exercise' | 'general';
+  type: 'nutrition' | 'general';
   priority: 'high' | 'medium' | 'low';
   icon: string; // MaterialIcons name
   title: string;
@@ -12,17 +12,11 @@ export interface HealthInsight {
 interface HealthInsightInput {
   user: User | null;
   dailyCaloriesIntake: number;
-  dailyCaloriesBurned: number;
-  todayWorkoutCount: number;
-  todayCardioMinutes: number;
 }
 
 export const generateHealthInsights = ({
   user,
   dailyCaloriesIntake,
-  dailyCaloriesBurned,
-  todayWorkoutCount,
-  todayCardioMinutes,
 }: HealthInsightInput): HealthInsight[] => {
   const insights: HealthInsight[] = [];
 
@@ -38,9 +32,7 @@ export const generateHealthInsights = ({
     return insights;
   }
 
-  const { calories: requiredCalories, bmi, bmiCategory, tdee, protein: requiredProtein, recommendedExerciseMin } = user.macros;
-  const netCalories = dailyCaloriesIntake - dailyCaloriesBurned;
-  const remaining = requiredCalories - netCalories;
+  const { calories: requiredCalories, bmi, bmiCategory, protein: requiredProtein } = user.macros;
   const currentHour = new Date().getHours();
 
   // === BMI-Based Insights ===
@@ -86,15 +78,15 @@ export const generateHealthInsights = ({
 
   // === Calorie Balance Insights ===
   if (dailyCaloriesIntake > 0) {
-    if (user.goal === 'cut' && netCalories > requiredCalories) {
-      const excess = Math.round(netCalories - requiredCalories);
+    if (user.goal === 'cut' && dailyCaloriesIntake > requiredCalories) {
+      const excess = Math.round(dailyCaloriesIntake - requiredCalories);
       insights.push({
         id: 'calorie-excess-cut',
         type: 'nutrition',
         priority: 'high',
         icon: 'error-outline',
         title: 'Over Calorie Target',
-        message: `You've exceeded your calorie target by ${excess} kcal. Try lighter meals or add more exercise to stay on track with your cut.`,
+        message: `You've exceeded your calorie target by ${excess} kcal. Try lighter meals to stay on track with your cut.`,
       });
     } else if (dailyCaloriesIntake > requiredCalories * 1.2) {
       const excess = Math.round(dailyCaloriesIntake - requiredCalories);
@@ -104,7 +96,7 @@ export const generateHealthInsights = ({
         priority: 'high',
         icon: 'warning',
         title: 'High Calorie Intake',
-        message: `You've consumed ${excess} kcal more than your daily target. Consider balancing with exercise.`,
+        message: `You've consumed ${excess} kcal more than your daily target. Consider lighter meals for the rest of the day.`,
       });
     } else if (dailyCaloriesIntake < requiredCalories * 0.5 && currentHour >= 16) {
       const needed = Math.round(requiredCalories - dailyCaloriesIntake);
@@ -130,51 +122,8 @@ export const generateHealthInsights = ({
     }
   }
 
-  // === Exercise Insights ===
-  if (todayWorkoutCount === 0 && currentHour >= 12) {
-    insights.push({
-      id: 'no-workout',
-      type: 'exercise',
-      priority: currentHour >= 18 ? 'high' : 'medium',
-      icon: 'fitness-center',
-      title: 'No Workout Today',
-      message: `You haven't logged any exercise today. Try a ${recommendedExerciseMin}-minute workout to stay on track!`,
-    });
-  } else if (todayWorkoutCount > 0) {
-    if (dailyCaloriesBurned > 0) {
-      insights.push({
-        id: 'workout-progress',
-        type: 'exercise',
-        priority: 'low',
-        icon: 'local-fire-department',
-        title: 'Workout Progress',
-        message: `Great job! You've burned ${dailyCaloriesBurned} kcal through ${todayWorkoutCount} exercise${todayWorkoutCount > 1 ? 's' : ''} today.`,
-      });
-    }
-
-    if (todayCardioMinutes < recommendedExerciseMin) {
-      const moreMin = recommendedExerciseMin - todayCardioMinutes;
-      insights.push({
-        id: 'need-more-cardio',
-        type: 'exercise',
-        priority: 'low',
-        icon: 'directions-run',
-        title: 'More Cardio Recommended',
-        message: `You've done ${todayCardioMinutes} min of cardio. Try ${moreMin} more minutes to hit your ${recommendedExerciseMin}-min daily goal.`,
-      });
-    } else {
-      insights.push({
-        id: 'cardio-goal-met',
-        type: 'exercise',
-        priority: 'low',
-        icon: 'emoji-events',
-        title: 'Cardio Goal Met! 🎉',
-        message: `You've completed ${todayCardioMinutes} min of cardio, exceeding your ${recommendedExerciseMin}-min daily goal!`,
-      });
-    }
-  }
-
-  // === Net Balance Insight ===
+  // === Remaining Calorie Budget Insight ===
+  const remaining = requiredCalories - dailyCaloriesIntake;
   if (dailyCaloriesIntake > 0 && remaining > 0 && remaining < requiredCalories) {
     insights.push({
       id: 'remaining-calories',

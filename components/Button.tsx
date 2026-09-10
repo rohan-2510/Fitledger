@@ -1,14 +1,17 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text';
+type ButtonSize = 'sm' | 'md' | 'lg';
 
 type ButtonProps = {
   title: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   style?: ViewStyle;
   textStyle?: TextStyle;
   disabled?: boolean;
@@ -20,39 +23,55 @@ export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   style,
   textStyle,
   disabled = false,
   loading = false,
   icon,
 }) => {
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
+
   const getButtonStyle = (): ViewStyle => {
     switch (variant) {
       case 'primary':
-        return styles.primaryButton;
+        return { backgroundColor: colors.primary, ...ThemeTokens.shadow.button };
       case 'secondary':
-        return styles.secondaryButton;
+        return { backgroundColor: colors.lightGray };
       case 'outline':
-        return styles.outlineButton;
+        return { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.border };
       case 'text':
-        return styles.textButton;
+        return { backgroundColor: 'transparent', paddingHorizontal: ThemeTokens.spacing.sm };
       default:
-        return styles.primaryButton;
+        return { backgroundColor: colors.primary, ...ThemeTokens.shadow.button };
+    }
+  };
+
+  const getSizeStyle = (): ViewStyle => {
+    switch (size) {
+      case 'sm':
+        return styles.sizeSm;
+      case 'lg':
+        return styles.sizeLg;
+      case 'md':
+      default:
+        return styles.sizeMd;
     }
   };
 
   const getTextStyle = (): TextStyle => {
     switch (variant) {
       case 'primary':
-        return styles.primaryText;
+        return { color: '#000000', fontWeight: '700', fontSize: ThemeTokens.typography.body };
       case 'secondary':
-        return styles.secondaryText;
+        return { color: colors.text, fontWeight: '600', fontSize: ThemeTokens.typography.body };
       case 'outline':
-        return styles.outlineText;
+        return { color: colors.text, fontWeight: '600', fontSize: ThemeTokens.typography.body };
       case 'text':
-        return styles.textText;
+        return { color: colors.primary, fontWeight: '600', fontSize: ThemeTokens.typography.body };
       default:
-        return styles.primaryText;
+        return { color: '#000000', fontWeight: '700', fontSize: ThemeTokens.typography.body };
     }
   };
 
@@ -61,6 +80,7 @@ export const Button: React.FC<ButtonProps> = ({
       style={[
         styles.button,
         getButtonStyle(),
+        getSizeStyle(),
         disabled && styles.disabledButton,
         style,
       ]}
@@ -69,7 +89,7 @@ export const Button: React.FC<ButtonProps> = ({
       activeOpacity={0.7}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : Colors.primary} />
+        <ActivityIndicator color={variant === 'primary' ? '#fff' : colors.primary} />
       ) : (
         <>
           {icon && <View style={styles.iconContainer}>{icon}</View>}
@@ -85,54 +105,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: ThemeTokens.radius.full, // Pill shaped by default
+  },
+  sizeSm: {
+    paddingVertical: ThemeTokens.spacing.xs,
+    paddingHorizontal: ThemeTokens.spacing.md,
+    minHeight: 36,
+  },
+  sizeMd: {
     paddingVertical: ThemeTokens.spacing.sm,
-    paddingHorizontal: ThemeTokens.spacing.xl,
-    borderRadius: ThemeTokens.radius.lg,
+    paddingHorizontal: ThemeTokens.spacing.lg,
     minHeight: 48,
   },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    ...ThemeTokens.shadow.button,
-  },
-  secondaryButton: {
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...ThemeTokens.shadow.button,
-  },
-  outlineButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  textButton: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: ThemeTokens.spacing.sm,
+  sizeLg: {
+    paddingVertical: ThemeTokens.spacing.md,
+    paddingHorizontal: ThemeTokens.spacing.xl,
+    minHeight: 56,
   },
   disabledButton: {
-    opacity: 0.6,
-  },
-  primaryText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  secondaryText: {
-    color: Colors.text,
-    fontWeight: '600',
-    fontSize: 16,
-  },
-  outlineText: {
-    color: Colors.primary,
-    fontWeight: '600',
-    fontSize: 16,
-  },
-  textText: {
-    color: Colors.primary,
-    fontWeight: '500',
-    fontSize: 16,
+    opacity: 0.5,
   },
   iconContainer: {
     marginRight: 8,
   },
-})
+});

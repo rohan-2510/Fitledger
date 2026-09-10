@@ -1,3 +1,4 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { MaterialIcons } from '@expo/vector-icons';
 import { Tabs, useRouter } from 'expo-router';
 import React from 'react';
@@ -10,6 +11,9 @@ export default function TabLayout() {
   const [modalVisible, setModalVisible] = React.useState(false);
   const router = useRouter();
   const { isLoggedIn, user, signOut } = useAuth();
+  
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
 
   const handleLogin = () => {
     setModalVisible(false);
@@ -19,41 +23,44 @@ export default function TabLayout() {
     setModalVisible(false);
     router.push('/register' as never);
   };
-  const handleCheckUpdates = () => {
-    setModalVisible(false);
-    // Implement check updates logic
-    console.log('Checking for updates...');
-  };
 
   const handleModalClose = () => {
     setModalVisible(false);
-    // If user is logged in and closes the modal, and clicks sign out
-    // this should trigger a sign out. Otherwise, it just closes the modal.
-    // The ProfileModal now handles its own sign out button.
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Tabs
         screenOptions={{
-          tabBarActiveTintColor: Colors.primary,
-          tabBarInactiveTintColor: Colors.gray,
+          tabBarActiveTintColor: colors.tabIconSelected,
+          tabBarInactiveTintColor: colors.tabIconDefault,
           headerShown: false,
           tabBarStyle: {
-            backgroundColor: Colors.card,
-            borderTopWidth: 0,
-            elevation: 8,
+            position: 'absolute',
+            bottom: 24,
+            left: 24,
+            right: 24,
+            backgroundColor: colors.tabBar,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderTopWidth: 1,
+            borderRadius: 32,
+            height: 64,
+            paddingBottom: 0,
+            elevation: 10,
             shadowColor: '#000',
-            shadowOffset: { width: 0, height: -2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 8,
-            height: 60,
-            paddingBottom: 6,
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: theme === 'dark' ? 0.3 : 0.08,
+            shadowRadius: 20,
+          },
+          tabBarItemStyle: {
+            padding: 4,
+            borderRadius: 32,
           },
           tabBarLabelStyle: {
             fontSize: 12,
             fontWeight: '600',
-            marginBottom: 4,
+            marginBottom: 6,
           },
         }}
       >
@@ -76,15 +83,6 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="workout"
-          options={{
-            title: 'Workout',
-            tabBarIcon: ({ color }) => (
-              <MaterialIcons name="fitness-center" size={24} color={color} />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="expense"
           options={{
             title: 'Expense',
@@ -100,7 +98,6 @@ export default function TabLayout() {
         onClose={handleModalClose}
         onLogin={handleLogin}
         onCreateAccount={handleCreateAccount}
-        onCheckUpdates={handleCheckUpdates}
         isLoggedIn={isLoggedIn}
         user={user}
         onSignOut={signOut}
@@ -109,19 +106,4 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  topRightContainer: {
-    position: 'absolute',
-    top: 30,
-    right: 20,
-    zIndex: 20,
-    backgroundColor: 'transparent',
-  },
-  profilePic: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderColor: Colors.primary,
-    borderWidth: 2,
-  },
-});
+const styles = StyleSheet.create({});

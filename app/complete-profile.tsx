@@ -1,5 +1,6 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Colors } from '../constants/Colors';
@@ -24,6 +25,10 @@ export default function CompleteProfileScreen() {
   const activityOptions = ['Sedentary', 'Light', 'Moderate', 'Very Active', 'Extreme'];
   const goalOptions = ['Cut', 'Maintain', 'Bulk'];
   const genderOptions = ['Male', 'Female', 'Other']; // Options for gender
+
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
+  const styles = useMemo(() => getStyles(colors), [colors]);
 
   const handleSave = async () => {
     if (!height || !weight || !age || !activityLevel || !goal || !gender) { // Add gender to validation
@@ -79,7 +84,7 @@ export default function CompleteProfileScreen() {
       <TextInput
         style={styles.input}
         placeholder="Height (cm)"
-        placeholderTextColor={"gray"}
+        placeholderTextColor={colors.placeholder}
         keyboardType="numeric"
         value={height}
         onChangeText={setHeight}
@@ -87,7 +92,7 @@ export default function CompleteProfileScreen() {
       <TextInput
         style={styles.input}
         placeholder="Weight (kg)"
-        placeholderTextColor={"gray"}
+        placeholderTextColor={colors.placeholder}
         keyboardType="numeric"
         value={weight}
         onChangeText={setWeight}
@@ -95,7 +100,7 @@ export default function CompleteProfileScreen() {
       <TextInput
         style={styles.input}
         placeholder="Age"
-        placeholderTextColor={"gray"}
+        placeholderTextColor={colors.placeholder}
         keyboardType="numeric"
         value={age}
         onChangeText={setAge}
@@ -174,45 +179,44 @@ export default function CompleteProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any) => StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: ThemeTokens.spacing.xl,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
     justifyContent: 'center',
   },
   title: {
     fontSize: ThemeTokens.typography.title,
     fontWeight: '800',
     marginBottom: ThemeTokens.spacing.xl,
-    color: Colors.primary,
+    color: colors.primary,
     textAlign: 'center',
   },
   input: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: ThemeTokens.radius.lg,
     padding: ThemeTokens.spacing.md,
     marginBottom: ThemeTokens.spacing.md,
-    backgroundColor: Colors.card,
+    backgroundColor: colors.cardHighlight,
     fontSize: 16,
-    color: "black",
+    color: colors.text,
   },
   select: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     borderRadius: ThemeTokens.radius.lg,
     padding: ThemeTokens.spacing.md,
     marginBottom: ThemeTokens.spacing.md,
-    backgroundColor: Colors.card,
-    color: "black",
+    backgroundColor: colors.cardHighlight,
   },
   selectText: {
     fontSize: 16,
-    color: "black",
+    color: colors.text,
   },
   placeholderText: {
-    color: "grey",
+    color: colors.placeholder,
   },
   saveButton: {
     marginTop: ThemeTokens.spacing.md,
@@ -226,7 +230,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    backgroundColor: Colors.card,
+    backgroundColor: colors.card,
     borderRadius: ThemeTokens.radius.lg,
     padding: ThemeTokens.spacing.lg,
     ...ThemeTokens.shadow.card,
@@ -234,7 +238,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.text,
+    color: colors.text,
     marginBottom: ThemeTokens.spacing.md,
   },
   option: {
@@ -242,6 +246,6 @@ const styles = StyleSheet.create({
   },
   optionText: {
     fontSize: 16,
-    color: Colors.text,
+    color: colors.text,
   },
 });

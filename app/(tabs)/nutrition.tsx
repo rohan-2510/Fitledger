@@ -1,14 +1,18 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { db } from '@/utils/firebase';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Card } from 'react-native-paper';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ProfileImageDisplay } from '../../components/ProfileImageDisplay';
 import { ProfileModal } from '../../components/ProfileModal';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { Colors } from '../../constants/Colors';
+import { ThemeTokens } from '../../constants/ThemeTokens';
 import { useAuth } from '../../context/AuthContext';
 import { useFoodSearch } from '../../hooks/use-food-search';
 
@@ -19,9 +23,9 @@ interface FoodItem {
   calories: number;
   protein?: number;
   carbs?: number;
-  fat?: number; 
+  fat?: number;
   source?: 'USDA' | 'Gemini';
-  mealEntryId?: string; // Unique ID for the meal entry in Firestore
+  mealEntryId?: string; 
 }
 
 interface Meal {
@@ -29,14 +33,21 @@ interface Meal {
   name: string;
   foods: FoodItem[];
   time?: string;
-  date?: string; // ISO date string for filtering
+  date?: string;
 }
 
 type MealSection = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks';
 
+const MEAL_ICONS: Record<MealSection, keyof typeof MaterialIcons.glyphMap> = {
+  Breakfast: 'free-breakfast',
+  Lunch: 'lunch-dining',
+  Dinner: 'dinner-dining',
+  Snacks: 'bakery-dining'
+};
+
 const NutritionScreen: React.FC = () => {
   const router = useRouter();
-  const { user, isLoggedIn, signOut, triggerDashboardRefresh } = useAuth(); // Destructure triggerDashboardRefresh
+  const { user, isLoggedIn, signOut, triggerDashboardRefresh } = useAuth();
   const { searchFoods: searchFoodsAPI, isLoading: isFoodSearchLoading, error: foodSearchError } = useFoodSearch();
   const [meals, setMeals] = useState<Meal[]>([
     { id: '1', name: 'Breakfast', foods: [] },
@@ -57,7 +68,10 @@ const NutritionScreen: React.FC = () => {
 
   const MEAL_SECTIONS: MealSection[] = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 
-  // Load meals from Firebase on mount and when user/date changes
+  const theme = useColorScheme() ?? 'dark';
+  const colors = Colors[theme];
+  const styles = useMemo(() => getStyles(colors), [colors]);
+
   useEffect(() => {
     if (user?.id && isLoggedIn) {
       loadMeals();
@@ -71,7 +85,6 @@ const NutritionScreen: React.FC = () => {
     }
   }, [user?.id, isLoggedIn, selectedDate]);
 
-  // When user logs out, reset all relevant states
   useEffect(() => {
     if (!isLoggedIn) {
       setSelectedDate(new Date());
@@ -89,18 +102,9 @@ const NutritionScreen: React.FC = () => {
     }
   }, [isLoggedIn]);
 
-  const isSameDay = (date1: Date, date2: Date): boolean => {
-    return (
-      date1.getDate() === date2.getDate() &&
-      date1.getMonth() === date2.getMonth() &&
-      date1.getFullYear() === date2.getFullYear()
-    );
-  };
-
   const formatDisplayDate = (date: Date): string => {
     return date.toLocaleDateString('en-US', {
       weekday: 'long',
-      year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
@@ -114,31 +118,25 @@ const NutritionScreen: React.FC = () => {
 
   const loadMeals = async () => {
     if (!user?.id) return;
-    
+
     try {
       const selectedDateStr = selectedDate.toISOString().split('T')[0];
       const nutritionDocRef = doc(db, "nutrition", user.id);
       const nutritionDocSnap = await getDoc(nutritionDocRef);
-      
+
       if (nutritionDocSnap.exists()) {
         const data = nutritionDocSnap.data();
         const mealsArray = Array.isArray(data.meals) ? data.meals : [];
-        
-        // Filter meals for selected date
-        const selectedDateMeals = mealsArray.filter((meal: any) => {
-          if (!meal.date) return false;
-          return meal.date === selectedDateStr;
-        });
-        
-        // Initialize meal structure with today's foods
+
+        const selectedDateMeals = mealsArray.filter((meal: any) => meal.date === selectedDateStr);
+
         const mealStructure: Meal[] = [
           { id: '1', name: 'Breakfast', foods: [] },
           { id: '2', name: 'Lunch', foods: [] },
           { id: '3', name: 'Dinner', foods: [] },
           { id: '4', name: 'Snacks', foods: [] },
         ];
-        
-        // Populate meals with selected date's foods
+
         selectedDateMeals.forEach((meal: any) => {
           const mealIndex = mealStructure.findIndex(m => m.name === meal.meal_name);
           if (mealIndex !== -1 && meal.food) {
@@ -148,17 +146,16 @@ const NutritionScreen: React.FC = () => {
               calories: meal.food.calories || 0,
               protein: meal.food.protein || 0,
               carbs: meal.food.carbs || 0,
-              fat: meal.food.fat || 0, //changed
+              fat: meal.food.fat || 0,
               source: meal.food.source,
-              mealEntryId: meal.id, // Store the unique meal entry ID
+              mealEntryId: meal.id,
             };
             mealStructure[mealIndex].foods.push(foodItem);
           }
         });
-        
+
         setMeals(mealStructure);
       } else {
-        // Initialize with empty meals
         setMeals([
           { id: '1', name: 'Breakfast', foods: [] },
           { id: '2', name: 'Lunch', foods: [] },
@@ -169,43 +166,12 @@ const NutritionScreen: React.FC = () => {
     } catch (error: any) {
       console.error('Error loading meals:', error);
       Alert.alert('Error', 'Failed to load meals. Please try again.');
-      setMeals([
-        { id: '1', name: 'Breakfast', foods: [] },
-        { id: '2', name: 'Lunch', foods: [] },
-        { id: '3', name: 'Dinner', foods: [] },
-        { id: '4', name: 'Snacks', foods: [] },
-      ]);
     }
   };
 
-  // Removed static nutritionGoals object
+  const handleLogin = () => { setIsProfileModalVisible(false); router.push('/login' as never); };
+  const handleCreateAccount = () => { setIsProfileModalVisible(false); router.push('/register' as never); };
 
-  const handleLogin = () => {
-    setIsProfileModalVisible(false);
-    router.push('/login' as never);
-  };
-
-  const handleCreateAccount = () => {
-    setIsProfileModalVisible(false);
-    router.push('/register' as never);
-  };
-
-  const handleCheckUpdates = () => {
-    setIsProfileModalVisible(false);
-    console.log('Checking for updates...');
-  };
-
-  const handleViewProfile = () => {
-    setIsProfileModalVisible(false);
-    router.push('/profile-details' as never);
-  };
-
-  const handleCompleteProfile = () => {
-    setIsProfileModalVisible(false);
-    router.push('/complete-profile' as never);
-  };
-
-  // Calculate totals for all meals
   const total = meals.reduce(
     (acc, meal) => {
       const mealTotal = meal.foods.reduce(
@@ -213,7 +179,7 @@ const NutritionScreen: React.FC = () => {
           calories: mealAcc.calories + (food.calories || 0),
           protein: mealAcc.protein + (food.protein || 0),
           carbs: mealAcc.carbs + (food.carbs || 0),
-          fat: mealAcc.fat + (food.fat || 0), //changed
+          fat: mealAcc.fat + (food.fat || 0),
         }),
         { calories: 0, protein: 0, carbs: 0, fat: 0 }
       );
@@ -228,21 +194,16 @@ const NutritionScreen: React.FC = () => {
     { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
 
-  // Search function using Hugging Face dataset
   const performSearch = async (query: string) => {
     if (!query.trim()) {
       setSearchResults([]);
       setSearchError('');
       return;
     }
-    
     setSearchError('');
     setIsSearching(true);
-    
     try {
-      console.log('Searching food database for:', query);
       const results = await searchFoodsAPI(query);
-      
       if (results && results.length > 0) {
         setSearchResults(results);
         setSearchError('');
@@ -251,116 +212,50 @@ const NutritionScreen: React.FC = () => {
         setSearchResults([]);
       }
     } catch (error) {
-      console.error('Error searching foods:', error);
-      setSearchError(foodSearchError || 'Failed to search foods. Please try again.');
+      setSearchError(foodSearchError || 'Failed to search foods.');
       setSearchResults([]);
     } finally {
       setIsSearching(false);
     }
   };
 
-  const searchFoods = async () => {
-    await performSearch(searchQuery);
-  };
+  const searchFoods = async () => { await performSearch(searchQuery); };
 
-  // Handle search query change
   const handleSearchQueryChange = (text: string) => {
     setSearchQuery(text);
-    if (!text.trim()) {
-      setSearchResults([]);
-      setSearchError('');
-    }
+    if (!text.trim()) { setSearchResults([]); setSearchError(''); }
   };
 
   const deleteFoodFromMeal = async (mealName: string, mealEntryId: string, foodName: string) => {
-    console.log('DELETE BUTTON CLICKED!', { mealName, mealEntryId, foodName });
-    
-    if (!user?.id) {
-      Alert.alert('Error', 'Please log in to delete meals.');
-      return;
-    }
-
-    // Temporary: delete immediately without confirmation for testing
-    console.log('Starting deletion process...');
+    if (!user?.id) return;
     try {
-      if (!user?.id) {
-        console.log('ERROR: User not authenticated');
-        Alert.alert('Error', 'User not authenticated');
-        return;
-      }
-      
-      console.log('User ID:', user.id);
-      const selectedDateStr = selectedDate.toISOString().split('T')[0];
-      console.log('Selected date:', selectedDateStr);
-      
       const nutritionDocRef = doc(db, "nutrition", user.id);
-      console.log('Fetching nutrition document...');
       const nutritionDocSnap = await getDoc(nutritionDocRef);
 
       if (nutritionDocSnap.exists()) {
-        console.log('Document exists!');
         const data = nutritionDocSnap.data();
         const mealsArray = Array.isArray(data.meals) ? data.meals : [];
-
-        console.log('Before delete - Total meals:', mealsArray.length);
-        console.log('Deleting meal entry with ID:', mealEntryId);
-
-        // Filter out the food item to delete using the unique meal entry ID
-        const updatedMeals = mealsArray.filter((meal: any) => {
-          const matches = meal.id === mealEntryId;
-          
-          if (matches) {
-            console.log('Found matching meal to delete:', meal);
-          }
-          
-          // Keep meals that don't match the meal entry ID
-          return !matches;
-        });
-
-        console.log('After delete - Total meals:', updatedMeals.length);
-        console.log('Updating Firestore...');
+        const updatedMeals = mealsArray.filter((meal: any) => meal.id !== mealEntryId);
         await updateDoc(nutritionDocRef, { meals: updatedMeals });
-        console.log('Firestore updated successfully!');
-        
-        // Reload meals to update UI
-        console.log('Reloading meals...');
         await loadMeals();
-        console.log('Meals reloaded!');
-        
-        Alert.alert('Success', 'Food deleted successfully!');
         triggerDashboardRefresh();
-      } else {
-        console.log('ERROR: Document does not exist');
-        Alert.alert('Error', 'No nutrition data found');
       }
     } catch (error: any) {
       console.error('Error deleting food:', error);
-      console.error('Error stack:', error.stack);
-      Alert.alert('Error', 'Failed to delete food. Please try again.');
+      Alert.alert('Error', 'Failed to delete food.');
     }
   };
 
   const addFoodToMeal = async (food: FoodItem) => {
-    if (!user?.id) {
-      Alert.alert('Error', 'Please log in to save meals.');
-      return;
-    }
-    
+    if (!user?.id) { Alert.alert('Error', 'Please log in to save meals.'); return; }
     const quantityNum = parseFloat(quantity) || 100;
     const multiplier = quantityNum / 100;
-    
-    console.log('Adding food:', food, 'with quantity:', quantityNum);
 
     try {
       const today = new Date().toISOString().split('T')[0];
-      const now = new Date();
-      const currentHour = now.getHours();
-      
-      let mealName = selectedSection;
-      
       const mealLogData = {
         id: `${user.id}_${Date.now()}`,
-        meal_name: mealName,
+        meal_name: selectedSection,
         food: {
           id: food.id,
           name: `${food.name} (${quantityNum}g)`,
@@ -374,320 +269,278 @@ const NutritionScreen: React.FC = () => {
         timestamp: new Date().toISOString(),
       };
 
-      // Use document ID that matches user.id
       const nutritionDocRef = doc(db, "nutrition", user.id);
       const nutritionDocSnap = await getDoc(nutritionDocRef);
 
       if (nutritionDocSnap.exists()) {
-        // If the document exists, update it by adding the new meal log
         const prevData = nutritionDocSnap.data();
-        // Ensure prevData.meals is an array
-        const updatedMeals = Array.isArray(prevData.meals)
-          ? [...prevData.meals, mealLogData]
-          : [mealLogData];
+        const updatedMeals = Array.isArray(prevData.meals) ? [...prevData.meals, mealLogData] : [mealLogData];
         await updateDoc(nutritionDocRef, { meals: updatedMeals });
       } else {
-        // If not exists, create a new doc with meals as an array
-        await setDoc(nutritionDocRef, {
-          meals: [mealLogData],
-        });
+        await setDoc(nutritionDocRef, { meals: [mealLogData] });
       }
-      
-      // Reload meals from Firebase to ensure UI is updated
+
       await loadMeals();
-      
       setModalVisible(false);
       setSearchQuery('');
       setQuantity('100');
       setSearchResults([]);
-      
-      // Show success message
-      Alert.alert('Success', `Food added to ${mealName} successfully!`);
-      triggerDashboardRefresh(); // Trigger dashboard refresh
+      triggerDashboardRefresh();
     } catch (error: any) {
-      console.error('Error adding food:', error);
-      const errorMessage = error.message || 'Failed to add food. Please try again.';
-      Alert.alert('Error', errorMessage);
+      Alert.alert('Error', error.message || 'Failed to add food.');
     }
+  };
+
+  const renderMacroPill = (label: string, value: number, goal: number, color: string) => {
+    const percentage = goal > 0 ? Math.min((value / goal) * 100, 100) : 0;
+    return (
+      <View style={styles.macroPill}>
+        <View style={styles.macroPillHeader}>
+          <Text style={[styles.macroPillLabel, { color }]}>{label}</Text>
+          <Text style={styles.macroPillValue}>{Math.round(value)}<Text style={styles.macroPillGoal}>/{goal}g</Text></Text>
+        </View>
+        <View style={styles.macroPillTrack}>
+          <View style={[styles.macroPillFill, { width: `${percentage}%`, backgroundColor: color }]} />
+        </View>
+      </View>
+    );
   };
 
   const renderMealItem = ({ item }: { item: Meal }) => {
     const mealTotal = item.foods.reduce(
-      (acc, food) => ({
-        calories: acc.calories + (food.calories || 0),
-        protein: acc.protein + (food.protein || 0),
-        carbs: acc.carbs + (food.carbs || 0),
-        fat: acc.fat + (food.fat || 0),//changed one at right
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 }
+      (acc, food) => ({ calories: acc.calories + (food.calories || 0) }),
+      { calories: 0 }
     );
 
     return (
-      <View style={styles.mealCard}>
+      <Card style={styles.mealCard}>
         <View style={styles.mealHeader}>
-          <Text style={styles.mealName}>{item.name}</Text>
-          {item.time && <Text style={styles.mealTime}>{item.time}</Text>}
-          <Text style={styles.mealCalories}>{mealTotal.calories} cal</Text>
+          <View style={styles.mealHeaderLeft}>
+            <View style={[styles.mealIconBox, { backgroundColor: colors.primaryMuted }]}>
+              <MaterialIcons name={MEAL_ICONS[item.name as MealSection]} size={20} color={colors.primary} />
+            </View>
+            <Text style={styles.mealName}>{item.name}</Text>
+          </View>
+          <Text style={[styles.mealCalories, { color: colors.primary }]}>{mealTotal.calories} cal</Text>
         </View>
-        
+
         {item.foods.length > 0 ? (
-          <View style={styles.mealItems}>
-            {item.foods.map((food, index) => {
-              console.log('Rendering food:', { name: food.name, id: food.id, mealEntryId: food.mealEntryId });
-              return (
-                <View key={`food-${food.id}-${index}`} style={styles.foodItem}>
-                  <View style={styles.foodItemInfo}>
-                    <Text style={styles.foodItemName}>{food.name}</Text>
-                    <Text style={styles.foodItemCalories}>{food.calories} cal</Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      console.log('TouchableOpacity pressed!');
-                      deleteFoodFromMeal(item.name, food.mealEntryId || food.id, food.name);
-                    }}
-                    style={styles.deleteButton}
-                    activeOpacity={0.6}
-                  >
-                    <MaterialIcons name="delete" size={20} color={Colors.error} />
-                  </TouchableOpacity>
+          <View style={styles.foodList}>
+            {item.foods.map((food, index) => (
+              <View key={`food-${food.id}-${index}`} style={styles.foodItemRow}>
+                <View style={styles.foodItemInfo}>
+                  <Text style={styles.foodItemName} numberOfLines={1}>{food.name}</Text>
+                  <Text style={styles.foodItemMeta}>{food.calories} cal</Text>
                 </View>
-              );
-            })}
+                <TouchableOpacity onPress={() => deleteFoodFromMeal(item.name, food.mealEntryId || food.id, food.name)} style={styles.deleteButton}>
+                  <MaterialIcons name="close" size={16} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         ) : (
-          <Text style={styles.noFoodsText}>No foods added yet</Text>
+          <View style={styles.emptyMeal}>
+            <Text style={styles.emptyMealText}>No foods logged yet</Text>
+          </View>
         )}
-        
-        <View style={styles.macroBars}>
-          <View 
-            style={[
-              styles.macroBar, 
-              { 
-                width: `${Math.min((mealTotal.protein / (user?.macros?.protein || 1)) * 100, 100)}%`,
-                backgroundColor: Colors.protein
-              }
-            ]} 
-          />
-          <View 
-            style={[
-              styles.macroBar, 
-              { 
-                width: `${Math.min((mealTotal.carbs / (user?.macros?.carbs || 1)) * 100, 100)}%`,
-                backgroundColor: Colors.carbs
-              }
-            ]} 
-          />
-          <View 
-            style={[
-              styles.macroBar, 
-              { 
-                width: `${Math.min((mealTotal.fat / (user?.macros?.fat || 1)) * 100, 100)}%`,
-                backgroundColor: Colors.fat
-              }
-            ]} 
-          />
-        </View>
-      </View>
+      </Card>
     );
   };
 
-  const renderMacroItem = (label: string, value: number, color: string, goal: number) => (
-    <View style={styles.macroItem}>
-      <View style={styles.macroLabelContainer}>
-        <View style={[styles.macroDot, { backgroundColor: color }]} />
-        <Text style={styles.macroLabel}>{label}</Text>
-      </View>
-      <Text style={styles.macroValue}>
-        {Math.round(value)}g / {goal}g
-      </Text>
-    </View>
-  );
-
   return (
     <View style={styles.container}>
-      <ScrollView style={styles.scrollView}>
-      {/* Profile Image Display - now inside ScrollView */}
-      <View style={styles.profileImageContainer}>
-        <ProfileImageDisplay
-          size={40}
-          onPress={() => setIsProfileModalVisible(true)}
-          profileImageUrl={user?.profile_image_url}
-        />
-      </View>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Nutrition</Text>
-            <Text style={styles.subtitle}>Track your daily intake</Text>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Header Section */}
+        <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
+          <View style={styles.headerTextContainer}>
+            <Text style={styles.title}>Nutrition Diary</Text>
+            <Text style={styles.subtitle}>Track your daily macros</Text>
           </View>
-        </View>
+          <View style={styles.headerActions}>
+            <ThemeToggle size={20} />
+            <View style={styles.profileImageWrap}>
+              <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
+            </View>
+          </View>
+        </Animated.View>
 
-        <Card style={styles.summaryCard}>
-          <View style={styles.summaryHeader}>
-            <Text style={styles.summaryTitle}>Daily Intake</Text>
+        {/* Date Selector */}
+        <Animated.View entering={FadeInDown.delay(100).springify()}>
+          <View style={styles.dateSelector}>
+            <TouchableOpacity onPress={() => changeDate(-1)} style={styles.dateButton}>
+              <MaterialIcons name="chevron-left" size={24} color={colors.text} />
+            </TouchableOpacity>
+            <Text style={styles.dateText}>
+              {selectedDate.toDateString() === new Date().toDateString() ? 'Today, ' : ''}
+              {formatDisplayDate(selectedDate)}
+            </Text>
+            <TouchableOpacity onPress={() => changeDate(1)} style={styles.dateButton}>
+              <MaterialIcons name="chevron-right" size={24} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+
+        {/* Daily Summary */}
+        <Animated.View entering={FadeInDown.delay(200).springify()}>
+          <Card style={styles.summaryCard}>
+            <View style={styles.caloriesHeader}>
+              <View>
+                <Text style={styles.caloriesLabel}>Calories Consumed</Text>
+                <Text style={styles.caloriesValue}>
+                  {Math.round(total.calories)} <Text style={styles.caloriesGoal}>/ {user?.macros?.calories || 0}</Text>
+                </Text>
+              </View>
+              <View style={[styles.progressCircle, { backgroundColor: total.calories > (user?.macros?.calories || 0) ? colors.error + '20' : colors.primary + '20' }]}>
+                <MaterialIcons name="local-dining" size={24} color={total.calories > (user?.macros?.calories || 0) ? colors.error : colors.primary} />
+              </View>
+            </View>
             
-          </View>
-          
-          <View style={styles.caloriesContainer}>
-            <Text style={styles.caloriesValue}>{Math.round(total.calories)}</Text>
-            <Text style={styles.caloriesLabel}>/ {user?.macros?.calories || 0} Calories</Text>
-          </View>
-          
-          <View style={styles.progressBarContainer}>
-            <View style={styles.progressBar}>
+            <View style={styles.mainProgressTrack}>
               <View 
                 style={[
-                  styles.progressFill, 
+                  styles.mainProgressFill, 
                   { 
                     width: `${Math.min((total.calories / (user?.macros?.calories || 1)) * 100, 100)}%`,
-                    backgroundColor: total.calories > (user?.macros?.calories || 0) ? Colors.error : Colors.success
+                    backgroundColor: total.calories > (user?.macros?.calories || 0) ? colors.error : colors.primary
                   }
                 ]} 
               />
             </View>
-            <Text style={styles.progressText}>
-              {Math.round((total.calories / (user?.macros?.calories || 1)) * 100)}% of daily goal
-            </Text>
-          </View>
-          
-          <View style={styles.macrosContainer}>
-            {renderMacroItem('Protein', total.protein, Colors.protein, user?.macros?.protein || 0)}
-            {renderMacroItem('Carbs', total.carbs, Colors.carbs, user?.macros?.carbs || 0)}
-            {renderMacroItem('Fat', total.fat, Colors.fat, user?.macros?.fat || 0)}
-          </View>
-        </Card>
 
-        {/* Date Selector */}
-        <Card style={styles.dateCard}>
-          <View style={styles.dateSelector}>
-            <Text style={styles.dateLabel}>Your Nutrition Diary for:</Text>
-            <View style={styles.dateControls}>
-              <TouchableOpacity onPress={() => changeDate(-1)} style={styles.dateButton}>
-                <MaterialIcons name="chevron-left" size={24} color={Colors.primary} />
-              </TouchableOpacity>
-              <Text style={styles.dateText}>{formatDisplayDate(selectedDate)}</Text>
-              <TouchableOpacity onPress={() => changeDate(1)} style={styles.dateButton}>
-                <MaterialIcons name="chevron-right" size={24} color={Colors.primary} />
-              </TouchableOpacity>
+            <View style={styles.macrosRow}>
+              {renderMacroPill('Protein', total.protein, user?.macros?.protein || 0, colors.protein)}
+              {renderMacroPill('Carbs', total.carbs, user?.macros?.carbs || 0, colors.carbs)}
+              {renderMacroPill('Fat', total.fat, user?.macros?.fat || 0, colors.fat)}
             </View>
-          </View>
-        </Card>
+          </Card>
+        </Animated.View>
 
-        <View style={styles.mealListHeader}>
-          <Text style={styles.sectionTitle}>Meals</Text>
-        </View>
-        
-        <View style={styles.mealList}>
-          {meals.map((meal) => (
-            <View key={meal.id}>
-              {renderMealItem({ item: meal })}
-            </View>
-          ))}
-        </View>
+        <Animated.View entering={FadeInDown.delay(300).springify()}>
+          <View style={styles.mealListHeader}>
+            <Text style={styles.sectionTitle}>Meals</Text>
+          </View>
+          <View style={styles.mealList}>
+            {meals.map((meal) => (
+              <View key={meal.id}>{renderMealItem({ item: meal })}</View>
+            ))}
+          </View>
+        </Animated.View>
+
+        <View style={styles.bottomPadding} />
       </ScrollView>
-      
-      <View style={styles.fabContainer}>
-        <Button 
+
+      {/* Floating Action Button */}
+      <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.fabContainer}>
+        <Button
           variant="primary"
-          onPress={() => setModalVisible(true)} 
+          onPress={() => setModalVisible(true)}
           style={styles.fabButton}
-          icon={<MaterialIcons name="add" size={24} color="white" />}
+          icon={<MaterialIcons name="add" size={24} color={theme === 'dark' ? colors.background : '#fff'} />}
           title="Add Food"
         />
-      </View>
+      </Animated.View>
 
-      <Modal
-        visible={modalVisible}
-        onRequestClose={() => setModalVisible(false)}
-        transparent={true}
-        animationType="slide"
-      >
-        <View style={styles.modalOverlay}>
-          <Card style={styles.modalCard}>
-            <Card.Title title="Add Food" />
-            <Card.Content>
+      {/* Modern Modal */}
+      <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardAvoidingView}
+        >
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback onPress={() => { Keyboard.dismiss(); setModalVisible(false); }}>
+              <View style={StyleSheet.absoluteFill} />
+            </TouchableWithoutFeedback>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Log Meal</Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeIcon}>
+                  <MaterialIcons name="close" size={24} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              
+              <ScrollView 
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                contentContainerStyle={styles.modalScrollContent}
+              >
+                <Text style={styles.inputLabel}>Which meal?</Text>
               <View style={styles.sectionButtonsContainer}>
                 {MEAL_SECTIONS.map((section) => (
-                  <Button
+                  <TouchableOpacity
                     key={section}
-                    title={section}
+                    style={[styles.sectionPill, selectedSection === section && styles.sectionPillActive]}
                     onPress={() => setSelectedSection(section)}
-                    variant={selectedSection === section ? 'primary' : 'outline'}
-                    style={styles.sectionButton}
-                  />
+                  >
+                    <Text style={[styles.sectionPillText, selectedSection === section && styles.sectionPillTextActive]}>{section}</Text>
+                  </TouchableOpacity>
                 ))}
               </View>
-              <View style={styles.quantityContainer}>
-                <Text style={styles.quantityLabel}>Quantity (grams):</Text>
-                <TextInput
-                  style={styles.quantityInput}
-                  placeholder="100"
-                  value={quantity}
-                  onChangeText={setQuantity}
-                  keyboardType="numeric"
-                  placeholderTextColor={Colors.gray}
-                />
-              </View>
+
+              <Text style={styles.inputLabel}>Quantity (grams)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="100"
+                value={quantity}
+                onChangeText={setQuantity}
+                keyboardType="numeric"
+                placeholderTextColor={colors.placeholder}
+              />
+
+              <Text style={styles.inputLabel}>Search Food</Text>
               <View style={styles.searchContainer}>
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Enter food item (e.g. rice, chicken)"
-                  value={searchQuery}
-                  onChangeText={handleSearchQueryChange}
-                  onSubmitEditing={searchFoods}
-                  placeholderTextColor={Colors.gray}
-                />
+                <View style={styles.searchInputWrap}>
+                  <MaterialIcons name="search" size={20} color={colors.placeholder} style={styles.searchIcon} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="E.g. chicken breast, rice..."
+                    value={searchQuery}
+                    onChangeText={handleSearchQueryChange}
+                    onSubmitEditing={searchFoods}
+                    placeholderTextColor={colors.placeholder}
+                  />
+                </View>
                 <Button
-                  title={isSearching || isFoodSearchLoading ? 'Searching...' : 'Search'}
+                  title={isSearching || isFoodSearchLoading ? '...' : 'Find'}
                   onPress={searchFoods}
                   variant="primary"
                   style={styles.searchButton}
                   disabled={isSearching || isFoodSearchLoading}
                 />
               </View>
-              
-              {searchError || foodSearchError ? (
-                <Text style={styles.errorText}>{searchError || foodSearchError}</Text>
-              ) : null}
-              
-              {isSearching || isFoodSearchLoading ? (
-                <Text style={styles.loadingText}>
-                  Getting food macros...
-                </Text>
-              ) : null}
-              
-              <ScrollView 
-                style={styles.searchResults}
-                keyboardShouldPersistTaps="handled"
-              >
+
+              {searchError || foodSearchError ? <Text style={styles.errorText}>{searchError || foodSearchError}</Text> : null}
+              {isSearching || isFoodSearchLoading ? <Text style={styles.loadingText}>Searching database...</Text> : null}
+
+              <View style={styles.searchResults}>
                 {searchResults.map((item) => (
-                  <TouchableOpacity 
-                    key={item.id}
-                    style={styles.foodItem}
-                    onPress={() => addFoodToMeal(item)}
-                  >
-                    <Text style={styles.foodItemName}>{item.name}</Text>
-                    <Text style={styles.foodItemCalories}>{item.calories} cal</Text>
+                  <TouchableOpacity key={item.id} style={styles.searchResultItem} onPress={() => addFoodToMeal(item)}>
+                    <View style={styles.searchResultInfo}>
+                      <Text style={styles.searchResultName}>{item.name}</Text>
+                      <View style={styles.searchResultMacros}>
+                        <Text style={styles.searchResultMacroText}>P: {item.protein}g</Text>
+                        <Text style={styles.searchResultMacroText}>C: {item.carbs}g</Text>
+                        <Text style={styles.searchResultMacroText}>F: {item.fat}g</Text>
+                      </View>
+                    </View>
+                    <View style={styles.searchResultAction}>
+                      <Text style={styles.searchResultCalories}>{item.calories} cal</Text>
+                      <MaterialIcons name="add-circle" size={24} color={colors.primary} />
+                    </View>
                   </TouchableOpacity>
                 ))}
-                <Card.Actions style={styles.modalActions}>
-                  <Button 
-                    title="Cancel" 
-                    onPress={() => setModalVisible(false)} 
-                    variant="outline"
-                  />
-                </Card.Actions>
-              </ScrollView>
-            </Card.Content>
-            
-          </Card>
+              </View>
+            </ScrollView>
+          </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
+
       <ProfileModal
         isVisible={isProfileModalVisible}
         onClose={() => setIsProfileModalVisible(false)}
         onLogin={handleLogin}
         onCreateAccount={handleCreateAccount}
-        onCheckUpdates={handleCheckUpdates}
         isLoggedIn={isLoggedIn}
         user={user}
         onSignOut={signOut}
@@ -697,172 +550,163 @@ const NutritionScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
   },
-  scrollView: {
-    flex: 1,
-    paddingBottom: 90,
+  scrollContent: {
+    paddingHorizontal: ThemeTokens.spacing.lg,
+    paddingTop: 60,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    paddingTop: 55,
-    paddingBottom: 28,
-    backgroundColor: Colors.primary,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    marginBottom: ThemeTokens.spacing.lg,
+  },
+  headerTextContainer: {
+    flex: 1,
   },
   title: {
-    fontSize: 28,
+    fontSize: ThemeTokens.typography.display,
     fontWeight: '800',
-    color: 'white',
-    letterSpacing: 0.3,
+    color: colors.text,
+    letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 15,
-    color: 'rgba(255, 255, 255, 0.7)',
+    fontSize: ThemeTokens.typography.body,
+    color: colors.textSecondary,
     marginTop: 4,
   },
-  profileImageContainer: {
-    position: 'absolute',
-    right: 20,
-    top: 40,
-    zIndex: 10,
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  profileImage: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    overflow: 'hidden',
+  profileImageWrap: {
+    padding: 2,
+    borderRadius: 99,
     borderWidth: 2,
-    borderColor: 'white',
+    borderColor: colors.border,
+  },
+  dateSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cardHighlight,
+    borderRadius: ThemeTokens.radius.full,
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    marginBottom: ThemeTokens.spacing.lg,
+    alignSelf: 'flex-start',
+  },
+  dateButton: {
+    padding: 4,
+  },
+  dateText: {
+    fontSize: ThemeTokens.typography.body,
+    fontWeight: '600',
+    color: colors.text,
+    marginHorizontal: 12,
   },
   summaryCard: {
-    margin: 20,
-    marginTop: 14,
-    padding: 20,
-    borderRadius: 16,
-    elevation: 3,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
+    padding: ThemeTokens.spacing.lg,
+    marginBottom: ThemeTokens.spacing.xl,
   },
-  summaryHeader: {
+  caloriesHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
   },
-  summaryTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  addButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  caloriesContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 10,
+  caloriesLabel: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    marginBottom: 4,
   },
   caloriesValue: {
     fontSize: 36,
     fontWeight: '800',
-    color: Colors.primary,
-    marginRight: 8,
+    color: colors.text,
   },
-  caloriesLabel: {
-    fontSize: 15,
-    color: Colors.gray,
-  },
-  progressBarContainer: {
-    marginBottom: 20,
-  },
-  progressBar: {
-    height: 10,
-    backgroundColor: Colors.lightGray,
-    borderRadius: 5,
-    marginBottom: 8,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 5,
-  },
-  progressText: {
-    fontSize: 12,
-    color: Colors.gray,
-    textAlign: 'right',
-  },
-  macrosContainer: {
-    marginTop: 16,
-  },
-  macroItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  macroLabelContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  macroDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 8,
-  },
-  macroLabel: {
-    fontSize: 14,
-    color: Colors.text,
-    fontWeight: '500',
-  },
-  macroValue: {
-    fontSize: 14,
-    color: Colors.gray,
-    fontWeight: '500',
-  },
-  mealListHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  seeAllText: {
-    color: Colors.primary,
+  caloriesGoal: {
+    fontSize: 16,
+    color: colors.textSecondary,
     fontWeight: '600',
   },
+  progressCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mainProgressTrack: {
+    height: 8,
+    backgroundColor: colors.track,
+    borderRadius: 4,
+    marginBottom: 20,
+    overflow: 'hidden',
+  },
+  mainProgressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  macrosRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  macroPill: {
+    flex: 1,
+    backgroundColor: colors.cardHighlight,
+    padding: 12,
+    borderRadius: ThemeTokens.radius.md,
+  },
+  macroPillHeader: {
+    marginBottom: 8,
+  },
+  macroPillLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  macroPillValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  macroPillGoal: {
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  macroPillTrack: {
+    height: 4,
+    backgroundColor: colors.track,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  macroPillFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  mealListHeader: {
+    marginBottom: ThemeTokens.spacing.md,
+  },
+  sectionTitle: {
+    fontSize: ThemeTokens.typography.headline,
+    fontWeight: '700',
+    color: colors.text,
+  },
   mealList: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+    gap: ThemeTokens.spacing.md,
   },
   mealCard: {
-    backgroundColor: 'white',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 14,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.primary,
+    padding: ThemeTokens.spacing.md,
+    marginBottom: 0,
   },
   mealHeader: {
     flexDirection: 'row',
@@ -870,212 +714,235 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  mealName: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.text,
+  mealHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  mealTime: {
-    fontSize: 12,
-    color: Colors.gray,
-    marginTop: 2,
+  mealIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mealName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
   },
   mealCalories: {
     fontSize: 15,
-    color: Colors.primary,
     fontWeight: '700',
   },
-  mealItems: {
-    marginTop: 8,
+  foodList: {
+    gap: 8,
   },
-  foodItem: {
+  foodItemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    marginBottom: 6,
-    backgroundColor: Colors.lightGray,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   foodItemInfo: {
     flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginRight: 12,
+    paddingRight: 12,
   },
   foodItemName: {
     fontSize: 14,
-    color: Colors.text,
-    flex: 1,
     fontWeight: '500',
+    color: colors.text,
+    marginBottom: 2,
   },
-  foodItemCalories: {
-    fontSize: 14,
-    color: Colors.primary,
-    marginLeft: 8,
-    fontWeight: '600',
+  foodItemMeta: {
+    fontSize: 13,
+    color: colors.textSecondary,
   },
   deleteButton: {
     padding: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
   },
-  noFoodsText: {
-    color: Colors.gray,
-    fontStyle: 'italic',
-    textAlign: 'center',
-    padding: 12,
+  emptyMeal: {
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  emptyMealText: {
+    color: colors.textSecondary,
     fontSize: 13,
-  },
-  macroBars: {
-    flexDirection: 'row',
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 12,
-    backgroundColor: Colors.lightGray,
-  },
-  macroBar: {
-    height: '100%',
+    fontStyle: 'italic',
   },
   fabContainer: {
     position: 'absolute',
-    bottom: 20,
+    bottom: 100, // Above the floating tab bar
     right: 20,
   },
   fabButton: {
-    borderRadius: 28,
-    paddingHorizontal: 24,
-    height: 56,
-    elevation: 4,
+    elevation: 8,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+  },
+  bottomPadding: {
+    height: 140, // Space for fab + tab bar
+  },
+  
+  /* Modal Styles */
+  keyboardAvoidingView: {
+    flex: 1,
   },
   modalOverlay: {
     flex: 1,
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    padding: 20,
-  },
-  modalCard: {
-    width: '100%',
-    maxHeight: '80%',
-    borderRadius: 12,
-  },
-  modalActions: {
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
     justifyContent: 'flex-end',
-    padding: 16,
   },
-  quantityContainer: {
-    marginBottom: 16,
+  modalContent: {
+    backgroundColor: colors.card,
+    borderTopLeftRadius: ThemeTokens.radius.xl,
+    borderTopRightRadius: ThemeTokens.radius.xl,
+    padding: ThemeTokens.spacing.lg,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    maxHeight: '88%',
   },
-  quantityLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: Colors.text,
-    marginBottom: 8,
+  modalScrollContent: {
+    paddingBottom: 24,
   },
-  quantityInput: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: 'white',
-    fontSize: 16,
-  },
-  searchContainer: {
+  modalHeader: {
     flexDirection: 'row',
-    marginBottom: 16,
-    gap: 8,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
   },
-  searchInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: 'white',
-    fontSize: 16,
+  modalTitle: {
+    fontSize: ThemeTokens.typography.title,
+    fontWeight: '700',
+    color: colors.text,
   },
-  searchButton: {
-    paddingHorizontal: 16,
-    height: 48,
-    justifyContent: 'center',
+  closeIcon: {
+    padding: 4,
+    backgroundColor: colors.cardHighlight,
+    borderRadius: 16,
   },
-  searchResults: {
-    maxHeight: 300,
-  },
-  errorText: {
-    color: Colors.error,
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  loadingText: {
-    color: Colors.gray,
-    textAlign: 'center',
-    marginBottom: 12,
-    fontStyle: 'italic',
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 8,
+    marginTop: 16,
   },
   sectionButtonsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-around',
-    marginBottom: 15,
-    marginTop: 10,
+    gap: 8,
   },
-  sectionButton: {
-    width: '48%', // Roughly half minus margin
-    marginVertical: 5,
-    marginHorizontal: '1%',
+  sectionPill: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: ThemeTokens.radius.full,
+    backgroundColor: colors.cardHighlight,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  selectedSectionButton: {
-    backgroundColor: Colors.primary,
+  sectionPillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
-  dateCard: {
-    margin: 20,
-    marginTop: 10,
-    borderRadius: 14,
+  sectionPillText: {
+    color: colors.textSecondary,
+    fontWeight: '600',
   },
-  dateSelector: {
+  sectionPillTextActive: {
+    color: '#000000', // Black for primary contrast
+  },
+  input: {
+    backgroundColor: colors.cardHighlight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: ThemeTokens.radius.md,
+    padding: 16,
+    color: colors.text,
+    fontSize: 16,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  searchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.cardHighlight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: ThemeTokens.radius.md,
+    paddingHorizontal: 12,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 16,
+    color: colors.text,
+    fontSize: 16,
+  },
+  searchButton: {
+    minWidth: 80,
+    borderRadius: ThemeTokens.radius.md,
+  },
+  searchResults: {
+    marginTop: 16,
+    gap: 8,
+  },
+  searchResultItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    padding: 16,
+    backgroundColor: colors.cardHighlight,
+    borderRadius: ThemeTokens.radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  dateLabel: {
-    fontSize: 15,
-    color: Colors.text,
+  searchResultInfo: {
+    flex: 1,
+  },
+  searchResultName: {
+    fontSize: 16,
     fontWeight: '600',
-    marginBottom: 8,
+    color: colors.text,
+    marginBottom: 4,
   },
-  dateControls: {
+  searchResultMacros: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  dateButton: {
-    padding: 8,
-    backgroundColor: Colors.lightGray,
-    borderRadius: 8,
+  searchResultMacroText: {
+    fontSize: 12,
+    color: colors.textSecondary,
   },
-  dateText: {
-    fontSize: 13,
-    color: Colors.text,
-    fontWeight: '600',
-    minWidth: 200,
+  searchResultAction: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  searchResultCalories: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  errorText: {
+    color: colors.error,
+    marginTop: 8,
     textAlign: 'center',
   },
-  todayButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginLeft: 8,
-  },
-  todayButtonText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
+  loadingText: {
+    color: colors.textSecondary,
+    marginTop: 8,
+    textAlign: 'center',
   },
 });
 

@@ -8,10 +8,6 @@ export interface FoodResult {
   protein: number;
   carbs: number;
   fat: number;
-  fibre: number;
-  cholesterol: number;
-  calcium: number;
-  freesugar: number;
   serving_size?: string;
   source?: 'USDA' | 'Gemini';
 }
@@ -41,10 +37,6 @@ export const useFoodSearch = () => {
         protein: item.protein,
         carbs: item.carbs,
         fat: item.fat,
-        fibre: item.fibre,
-        cholesterol: item.cholesterol,
-        calcium: item.calcium,
-        freesugar: item.freesugar,
         source: 'USDA' as const,
       }));
     } catch (err: any) {
