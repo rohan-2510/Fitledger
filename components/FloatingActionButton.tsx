@@ -1,7 +1,7 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
+import { Platform, StyleProp, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 
@@ -10,7 +10,7 @@ type FloatingActionButtonProps = {
   icon?: keyof typeof MaterialIcons.glyphMap;
   iconSize?: number;
   iconColor?: string;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   position?: 'left' | 'right' | 'center';
 };
 
@@ -42,9 +42,15 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
 
   return (
     <TouchableOpacity
-      style={[styles.fab, getPositionStyle(), style]}
+      style={[
+        styles.fab,
+        getPositionStyle(),
+        Platform.OS === 'web' && { cursor: 'pointer', userSelect: 'none' },
+        style,
+      ]}
       onPress={onPress}
       activeOpacity={0.8}
+      accessibilityRole="button"
     >
       <MaterialIcons name={icon} size={iconSize} color={resolvedIconColor} />
     </TouchableOpacity>

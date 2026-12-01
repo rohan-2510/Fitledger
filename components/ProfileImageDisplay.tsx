@@ -1,6 +1,6 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity } from 'react-native';
+import { Image, Platform, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { Colors } from '../constants/Colors';
 
@@ -30,6 +30,9 @@ export const ProfileImageDisplay: React.FC<ProfileImageDisplayProps> = ({
   return (
     <TouchableOpacity 
       onPress={onPress}
+      disabled={!onPress}
+      activeOpacity={onPress ? 0.7 : 1}
+      accessibilityRole={onPress ? 'button' : 'image'}
       style={[
         styles.profileImageContainer,
         { 
@@ -38,7 +41,8 @@ export const ProfileImageDisplay: React.FC<ProfileImageDisplayProps> = ({
           borderRadius: size / 2, 
           borderColor: borderColor || colors.primary,
           backgroundColor: colors.lightGray,
-        }
+        },
+        Platform.OS === 'web' && { cursor: onPress ? 'pointer' : 'auto', userSelect: 'none' },
       ]}
     >
       <Image

@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { Platform, TouchableOpacity, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useThemeContext } from '../context/ThemeContext';
 import { Colors } from '../constants/Colors';
@@ -23,6 +23,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ size = 20, style }) =>
           backgroundColor: colors.cardHighlight,
           borderColor: colors.border,
         },
+        Platform.OS === 'web' && { cursor: 'pointer', userSelect: 'none' },
         style,
       ]}
       accessibilityLabel={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}

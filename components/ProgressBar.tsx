@@ -1,6 +1,6 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import React from 'react';
-import { StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 
@@ -10,7 +10,7 @@ type ProgressBarProps = {
   trackColor?: string;
   height?: number;
   showPercentage?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 };
 
 export const ProgressBar: React.FC<ProgressBarProps> = ({
@@ -29,7 +29,11 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const progressWidth = Math.min(Math.max(progress, 0), 1) * 100;
 
   return (
-    <View style={[styles.container, { height, backgroundColor: emptyTrackColor, borderRadius: height / 2 }, style]}>
+    <View
+      style={[styles.container, { height, backgroundColor: emptyTrackColor, borderRadius: height / 2 }, style]}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(progressWidth) }}
+    >
       <View style={[styles.progressBar, { width: `${progressWidth}%`, backgroundColor: barColor, borderRadius: height / 2 }]} />
       {showPercentage && (
         <Text style={[styles.percentageText, { color: colors.text }]}>

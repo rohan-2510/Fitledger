@@ -1,6 +1,6 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 
@@ -12,8 +12,8 @@ type ButtonProps = {
   onPress: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
   disabled?: boolean;
   loading?: boolean;
   icon?: React.ReactNode;
@@ -82,11 +82,17 @@ export const Button: React.FC<ButtonProps> = ({
         getButtonStyle(),
         getSizeStyle(),
         disabled && styles.disabledButton,
+        Platform.OS === 'web' && {
+          cursor: disabled || loading ? 'auto' : 'pointer',
+          userSelect: 'none',
+        },
         style,
       ]}
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading }}
     >
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? '#fff' : colors.primary} />

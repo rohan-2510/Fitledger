@@ -1,6 +1,6 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import React from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Modal, Platform, Pressable, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 import { useRouter } from 'expo-router';
@@ -59,6 +59,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     onSignOut(); // Call the signOut function passed from AuthContext
   };
 
+  const webClickableStyle = Platform.OS === 'web' ? ({ cursor: 'pointer', userSelect: 'none' } as const) : undefined;
+
   return (
     <Modal
       visible={isVisible}
@@ -67,10 +69,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityLabel="Close profile options"
+        />
+        <View style={[styles.modalContent, Platform.OS === 'web' && styles.webModalContent, { backgroundColor: colors.card }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>Profile Options</Text>
-            <TouchableOpacity onPress={onClose} style={[styles.closeIcon, { backgroundColor: colors.cardHighlight }]}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.closeIcon, { backgroundColor: colors.cardHighlight }, webClickableStyle]}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
               <MaterialIcons name="close" size={24} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -79,10 +91,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               // Not logged in: Show Login and Create Account
               <>
                 {console.log('ProfileModal: Rendering Not Logged In buttons')}
-                <TouchableOpacity onPress={handleLoginPress} style={[styles.modalButton, { backgroundColor: colors.primary }]}>
+                <TouchableOpacity onPress={handleLoginPress} style={[styles.modalButton, { backgroundColor: colors.primary }, webClickableStyle]} accessibilityRole="button">
                   <Text style={styles.modalButtonText}>Login</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={handleCreateAccountPress} style={[styles.modalButton, { backgroundColor: colors.primary }]}>
+                <TouchableOpacity onPress={handleCreateAccountPress} style={[styles.modalButton, { backgroundColor: colors.primary }, webClickableStyle]} accessibilityRole="button">
                   <Text style={styles.modalButtonText}>Create Account</Text>
                 </TouchableOpacity>
               </>
@@ -90,7 +102,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               // Logged in but profile not complete: Show Complete Profile
               <>
                 {console.log('ProfileModal: Rendering Complete Profile button')}
-                <TouchableOpacity onPress={handleCompleteProfilePress} style={[styles.modalButton, { backgroundColor: colors.primary }]}>
+                <TouchableOpacity onPress={handleCompleteProfilePress} style={[styles.modalButton, { backgroundColor: colors.primary }, webClickableStyle]} accessibilityRole="button">
                   <Text style={styles.modalButtonText}>Complete Profile</Text>
                 </TouchableOpacity>
               </>
@@ -98,14 +110,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               // Logged in and profile complete: Show View Profile
               <>
                 {console.log('ProfileModal: Rendering View Profile button')}
-                <TouchableOpacity onPress={handleViewProfilePress} style={[styles.modalButton, { backgroundColor: colors.primary }]}>
+                <TouchableOpacity onPress={handleViewProfilePress} style={[styles.modalButton, { backgroundColor: colors.primary }, webClickableStyle]} accessibilityRole="button">
                   <Text style={styles.modalButtonText}>View Profile</Text>
                 </TouchableOpacity>
               </>
             )}
 
             {isLoggedIn && (
-              <TouchableOpacity onPress={handleSignOutPress} style={[styles.modalButton, { backgroundColor: colors.error }]} >
+              <TouchableOpacity onPress={handleSignOutPress} style={[styles.modalButton, { backgroundColor: colors.error }, webClickableStyle]} accessibilityRole="button">
                 <Text style={styles.modalButtonText}>Sign Out</Text>
               </TouchableOpacity>
             )}
@@ -129,6 +141,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     maxHeight: '80%',
     width: '100%',
+  },
+  webModalContent: {
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   modalHeader: {
     flexDirection: 'row',
