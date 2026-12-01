@@ -55,3 +55,6 @@ app-example
 Thumbs.db
 # env files
 .env
+
+skills-lock.json
+.agents/

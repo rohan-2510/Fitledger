@@ -25,7 +25,6 @@
 - [Key Features](#-key-features)
 - [Architecture & Tech Stack](#-architecture--tech-stack)
 - [Scientific Formulas & Calculations](#-scientific-formulas--calculations)
-- [Project Structure](#-project-structure)
 - [Getting Started](#-getting-started)
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
@@ -48,27 +47,28 @@
 ## ✨ Key Features
 
 ### 📊 1. Intelligent Dashboard & Health Insights
-- **Live Caloric Balance**: Automatically computes daily calorie intake and benchmarks against individual daily targets.
+- **Live Caloric & Expense Summary**: Displays daily calorie intake against personalized targets alongside daily fitness spending (`₹`).
 - **Dynamic BMI Scale**: Visual indicator with real-time category tags (*Underweight*, *Normal*, *Overweight*, *Obese*).
-- **Rule-Based Smart Recommendations**: Prioritized health suggestions evaluating calorie surplus/deficit and weight goals.
-- **Daily Motivational Wellness Tips**: Curated nutrition and wellness advice rotating daily, with instant randomization.
+- **Rule-Based Smart Recommendations**: Prioritized health suggestions (`high`, `medium`, `low`) evaluating BMI, calorie surplus/deficit, time of day, and weight goals.
+- **Daily Wellness Tips**: Curated nutrition and fitness tips rotating daily, with instant randomization.
 
 ### 🥗 2. Nutrition & Macro Ledger
-- **Local Food Database**: Search instant food items with zero latency using an offline-accessible USDA-derived database (`foods.json`).
-- **Dynamic Portion Scaling**: Enter custom gram weights with automatic re-calculation of calories, protein, carbohydrates, fats, fiber, calcium, cholesterol, and sugars.
-- **Meal-by-Meal Breakdown**: Separate tracking across Breakfast, Lunch, Dinner, and Snacks.
-- **Daily Target Progress**: High-visibility color-coded progress bars comparing logged nutrients to recommended macro targets.
-- **Date Navigation**: Jump backward or forward to review past eating logs or plan future meals.
+- **Local Food Database**: Instant, offline-accessible food search powered by an embedded dataset (`assets/foods.json`) featuring Indian and general dishes with per-100g nutritional values.
+- **Dynamic Portion Scaling**: Enter custom gram weights (default `100g`) with automatic recalculation of calories, protein, carbohydrates, and fats.
+- **Meal-by-Meal Breakdown**: Separate tracking across **Breakfast**, **Lunch**, **Dinner**, and **Snacks**.
+- **Daily Target Progress**: Color-coded progress bars comparing logged calories and macros against personalized daily targets.
+- **Date Navigation**: Jump backward or forward to review past eating logs or log meals for other dates.
 
 ### 💰 3. Fitness Expense Management
-- **Category Categorization**: Log expenses into Food, Supplements, Equipment, Clothing, Memberships, Services, and Other.
-- **Monthly Budget Engine**: Set a monthly budget limit (in ₹ / currency), tracking expenditures with real-time budget depletion indicators.
-- **Filterable Transaction History**: Filter by category or inspect individual days.
+- **Category Categorization**: Log expenses across **Food**, **Supplements**, **Equipment**, **Clothing**, **Membership**, **Services**, and **Other**.
+- **Monthly Budget Engine**: Set a monthly budget limit in `₹` (INR) and track spending with real-time budget depletion indicators.
+- **Filterable Transaction History**: Filter expenses by category and inspect transactions by date.
 
-### 👤 4. User Profiles & Automated Macro Calculation
+### 👤 4. User Profiles, Automated Macros & Theming
 - **Personalized Onboarding**: Profile capture for age, gender, height (cm), weight (kg), activity level, and goals (*Cut*, *Maintain*, *Bulk*).
-- **Automated Macro Engine**: Instant computation of BMR (Basal Metabolic Rate), TDEE (Total Daily Energy Expenditure), target daily calories, and optimal macronutrient splits.
-- **Profile Management**: Profile image support, biometric updates, and account overview modal.
+- **Automated Macro Engine**: Instant computation of BMR (Basal Metabolic Rate), TDEE (Total Daily Energy Expenditure), target daily calories, BMI, and optimal macronutrient splits.
+- **Profile Management**: Profile image display, biometric updates, and quick-action account modal.
+- **Light & Dark Theme Support**: System-aware theming with a persistent manual toggle (`ThemeToggle`) saved via `AsyncStorage`.
 
 ---
 
@@ -82,6 +82,7 @@
 | **Authentication** | [Firebase Auth](https://firebase.google.com/docs/auth) (Email/Password with persistence) |
 | **Cloud Database** | [Firebase Firestore](https://firebase.google.com/docs/firestore) |
 | **UI Components** | [React Native Paper](https://callstack.github.io/react-native-paper/), Custom Design Tokens, Expo Vector Icons |
+| **Local Persistence** | `@react-native-async-storage/async-storage` (theme preference), `expo-secure-store` |
 | **Animations & Gestures** | React Native Reanimated 4, React Native Gesture Handler |
 
 ---
@@ -117,54 +118,6 @@ $$\text{BMI} = \frac{\text{weight (kg)}}{(\text{height (m)})^2}$$
 - **Normal**: $18.5 - 24.9$
 - **Overweight**: $25.0 - 29.9$
 - **Obese**: $\ge 30.0$
-
----
-
-## 📁 Project Structure
-
-```text
-Fitledger/
-├── app/                          # Expo Router File-Based Routing
-│   ├── (tabs)/                   # Main Tab Navigation
-│   │   ├── _layout.tsx           # Bottom tabs layout & profile modal integration
-│   │   ├── index.tsx             # Home Dashboard & Health Insights
-│   │   ├── nutrition.tsx         # Food search, meal logging & macro breakdown
-│   │   └── expense.tsx           # Fitness ledger & monthly budget manager
-│   ├── _layout.tsx               # Root navigation stack & ThemeProvider
-│   ├── complete-profile.tsx      # User onboarding biometric setup
-│   ├── profile-details.tsx       # User profile & computed macro overview
-│   ├── login.tsx                 # Firebase authentication: Sign In
-│   ├── register.tsx              # Firebase authentication: Registration
-│   └── modal.tsx                 # Modal presentation container
-├── assets/                       # Static assets & datasets
-│   ├── foods.json                # Local offline nutrition dataset
-│   ├── foods.csv                 # Raw nutritional dataset
-│   └── images/                   # App icons, splash screens & adaptive icons
-├── components/                   # Reusable UI component library
-│   ├── Button.tsx                # Custom variant buttons (Primary/Outline/Text)
-│   ├── Card.tsx                  # Styled card containers
-│   ├── FloatingActionButton.tsx  # FAB UI component
-│   ├── ProfileImageDisplay.tsx   # User avatar / placeholder
-│   ├── ProfileModal.tsx          # Account settings & quick actions drawer
-│   └── ProgressBar.tsx           # Dynamic styled progress indicator
-├── constants/                    # Design tokens & color palettes
-│   ├── Colors.ts                 # Light & dark theme palettes
-│   ├── ThemeTokens.ts            # Spacing, typography & radius tokens
-│   └── theme.ts                  # Shared application theme constants
-├── context/                      # Global state management
-│   └── AuthContext.tsx           # Firebase authentication & Firestore user state
-├── hooks/                        # Custom React business logic hooks
-│   ├── use-calc-macros.ts        # BMR, TDEE, BMI & macro split calculator
-│   ├── use-food-search.ts        # Fast local food dataset search engine
-│   ├── use-health-insights.ts    # Rule-based dynamic recommendation engine
-│   └── use-color-scheme.ts       # System color scheme detection
-├── utils/                        # Infrastructure utilities
-│   └── firebase.js               # Firebase Client SDK initialization
-├── app.json                      # Expo application manifest
-├── eas.json                      # EAS Build & release channel configurations
-├── package.json                  # Dependencies and execution scripts
-└── tsconfig.json                 # TypeScript compiler configuration
-```
 
 ---
 
@@ -210,11 +163,11 @@ From the terminal interactive menu:
 
 FitLedger connects to **Firebase** for cloud identity management and structured persistent storage:
 
-- **Authentication**: Email/Password authentication provider enabled in the Firebase Console.
+- **Authentication**: Email/Password authentication provider enabled in the Firebase Console (`auth.setPersistence('local')`).
 - **Cloud Firestore**:
-  - `users/{uid}`: Personal biometrics, computed macros, and budget settings.
-  - `nutrition/{uid}`: Logged meals, food items, dates, and nutritional entries.
-  - `expense/{uid}`: Category-based fitness transactions, amounts, and timestamps.
+  - `users/{uid}`: Personal biometrics (`age`, `gender`, `height_cm`, `weight_kg`, `activity_level`, `goal`), computed `macros` (`calories`, `protein`, `carbs`, `fat`, `bmr`, `tdee`, `bmi`, `bmiCategory`), and `monthly_budget`.
+  - `nutrition/{uid}`: Stores `{ meals: [...] }` containing logged meal sections, food items, quantities, and dates.
+  - `expense/{uid}`: Stores `{ expenses: [...], monthly_budget }` containing category-based fitness transactions, amounts (`₹`), dates, and the user's monthly budget limit.
 
 The Firebase configuration is located in [`utils/firebase.js`](utils/firebase.js).
 
