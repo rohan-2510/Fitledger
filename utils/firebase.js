@@ -4,13 +4,13 @@ import { getAuth } from "firebase/auth"; // Import Firebase Auth
 import { getFirestore } from "firebase/firestore"; // Import Firestore
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCtYk8QqJDKnkl6s_fAGgGTHHJNyVX0g0I",
-  authDomain: "fitledger-e8ea2.firebaseapp.com",
-  projectId: "fitledger-e8ea2",
-  storageBucket: "fitledger-e8ea2.firebasestorage.app",
-  messagingSenderId: "636605416706",
-  appId: "1:636605416706:web:2223701e20d11166a56e1b",
-  measurementId: "G-V99HJCWKMT"
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 // Initialize Firebase
