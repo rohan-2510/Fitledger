@@ -1,8 +1,10 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { MaterialIcons } from '@expo/vector-icons';
+import { useResponsive } from "@/hooks/use-responsive";
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { DesktopSidebar } from '../../components/DesktopSidebar';
 import { ProfileModal } from '../../components/ProfileModal';
 import { Colors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
@@ -11,6 +13,7 @@ export default function TabLayout() {
   const [modalVisible, setModalVisible] = React.useState(false);
   const router = useRouter();
   const { isLoggedIn, user, signOut } = useAuth();
+  const { showSidebar, isTablet } = useResponsive();
   
   const theme = useColorScheme() ?? 'dark';
   const colors = Colors[theme];
@@ -29,47 +32,56 @@ export default function TabLayout() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Tabs
-        screenOptions={{
-          tabBarActiveTintColor: colors.tabIconSelected,
-          tabBarInactiveTintColor: colors.tabIconDefault,
-          headerShown: false,
-          tabBarStyle: {
-            position: 'absolute',
-            bottom: 24,
-            left: 24,
-            right: 24,
-            backgroundColor: colors.tabBar,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderTopWidth: 1,
-            borderRadius: 32,
-            height: 64,
-            paddingBottom: 0,
-            elevation: 10,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: theme === 'dark' ? 0.3 : 0.08,
-            shadowRadius: 20,
-          },
-          tabBarItemStyle: {
-            padding: 4,
-            borderRadius: 32,
-          },
-          tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '600',
-            marginBottom: 6,
-          },
-        }}
-      >
+    <View style={[{ flex: 1, backgroundColor: colors.background }, showSidebar && styles.desktopShell]}>
+      {showSidebar && (
+        <DesktopSidebar
+          compact={isTablet}
+          onOpenProfile={() => setModalVisible(true)}
+        />
+      )}
+      <View style={styles.contentArea}>
+        <Tabs
+          screenOptions={{
+            tabBarActiveTintColor: colors.tabIconSelected,
+            tabBarInactiveTintColor: colors.tabIconDefault,
+            headerShown: false,
+            tabBarStyle: showSidebar
+              ? { display: 'none' }
+              : {
+                  position: 'absolute',
+                  bottom: 16,
+                  left: 16,
+                  right: 16,
+                  backgroundColor: colors.tabBar,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderTopWidth: 1,
+                  borderRadius: 20,
+                  height: 60,
+                  paddingBottom: 0,
+                  elevation: 4,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: theme === 'dark' ? 0.16 : 0.06,
+                  shadowRadius: 12,
+                },
+            tabBarItemStyle: {
+              paddingVertical: 4,
+              borderRadius: 16,
+            },
+            tabBarLabelStyle: {
+              fontSize: 11,
+              fontWeight: '600',
+              marginBottom: 4,
+            },
+          }}
+        >
         <Tabs.Screen
           name="index"
           options={{
             title: 'Dashboard',
-            tabBarIcon: ({ color }) => (
-              <MaterialIcons name="dashboard" size={24} color={color} />
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'grid' : 'grid-outline'} size={22} color={color} />
             ),
           }}
         />
@@ -77,8 +89,8 @@ export default function TabLayout() {
           name="nutrition"
           options={{
             title: 'Nutrition',
-            tabBarIcon: ({ color }) => (
-              <MaterialIcons name="restaurant" size={24} color={color} />
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'restaurant' : 'restaurant-outline'} size={22} color={color} />
             ),
           }}
         />
@@ -86,12 +98,13 @@ export default function TabLayout() {
           name="expense"
           options={{
             title: 'Expense',
-            tabBarIcon: ({ color }) => (
-              <MaterialIcons name="attach-money" size={24} color={color} />
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'wallet' : 'wallet-outline'} size={22} color={color} />
             ),
           }}
         />
       </Tabs>
+      </View>
       <ProfileModal
         key={isLoggedIn ? `profile-modal-${user?.id}` : 'profile-modal-logged-out'}
         isVisible={modalVisible}
@@ -106,4 +119,12 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  desktopShell: {
+    flexDirection: 'row',
+  },
+  contentArea: {
+    flex: 1,
+    minWidth: 0,
+  },
+});

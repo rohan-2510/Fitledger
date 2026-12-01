@@ -1,8 +1,10 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useResponsive } from "@/hooks/use-responsive";
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 import { useAuth } from '../context/AuthContext';
@@ -29,6 +31,8 @@ export default function CompleteProfileScreen() {
   const theme = useColorScheme() ?? 'dark';
   const colors = Colors[theme];
   const styles = useMemo(() => getStyles(colors), [colors]);
+  const { isWide } = useResponsive();
+  const webClickable = Platform.OS === 'web' ? ({ cursor: 'pointer', userSelect: 'none' } as const) : undefined;
 
   const handleSave = async () => {
     if (!height || !weight || !age || !activityLevel || !goal || !gender) { // Add gender to validation
@@ -79,65 +83,70 @@ export default function CompleteProfileScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Complete Your Profile</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Height (cm)"
-        placeholderTextColor={colors.placeholder}
-        keyboardType="numeric"
-        value={height}
-        onChangeText={setHeight}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Weight (kg)"
-        placeholderTextColor={colors.placeholder}
-        keyboardType="numeric"
-        value={weight}
-        onChangeText={setWeight}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Age"
-        placeholderTextColor={colors.placeholder}
-        keyboardType="numeric"
-        value={age}
-        onChangeText={setAge}
-      />
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ResponsiveContainer maxWidth={520}>
+        <View style={isWide ? styles.webCard : undefined}>
+          <Text style={styles.title}>Complete Your Profile</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Height (cm)"
+            placeholderTextColor={colors.placeholder}
+            keyboardType="numeric"
+            value={height}
+            onChangeText={setHeight}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Weight (kg)"
+            placeholderTextColor={colors.placeholder}
+            keyboardType="numeric"
+            value={weight}
+            onChangeText={setWeight}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Age"
+            placeholderTextColor={colors.placeholder}
+            keyboardType="numeric"
+            value={age}
+            onChangeText={setAge}
+          />
 
-      {/* Gender Selection */}
-      <TouchableOpacity style={styles.select} onPress={() => setGenderOpen(true)}>
-        <Text style={[styles.selectText, !gender && styles.placeholderText]}>
-          {gender || 'Select Gender'}
-        </Text>
-      </TouchableOpacity>
+          {/* Gender Selection */}
+          <TouchableOpacity style={[styles.select, webClickable]} onPress={() => setGenderOpen(true)}>
+            <Text style={[styles.selectText, !gender && styles.placeholderText]}>
+              {gender || 'Select Gender'}
+            </Text>
+          </TouchableOpacity>
 
-      <TouchableOpacity style={styles.select} onPress={() => setActivityOpen(true)}>
-        <Text style={[styles.selectText, !activityLevel && styles.placeholderText]}>
-          {activityLevel || 'Select Activity Level'}
-        </Text>
-      </TouchableOpacity>
+          <TouchableOpacity style={[styles.select, webClickable]} onPress={() => setActivityOpen(true)}>
+            <Text style={[styles.selectText, !activityLevel && styles.placeholderText]}>
+              {activityLevel || 'Select Activity Level'}
+            </Text>
+          </TouchableOpacity>
 
-      <TouchableOpacity style={styles.select} onPress={() => setGoalOpen(true)}>
-        <Text style={[styles.selectText, !goal && styles.placeholderText]}>
-          {goal || 'Select Goal'}
-        </Text>
-      </TouchableOpacity>
-      <Button
-        title={saving ? 'Saving...' : 'Save'}
-        onPress={handleSave}
-        disabled={saving}
-        style={styles.saveButton}
-      />
+          <TouchableOpacity style={[styles.select, webClickable]} onPress={() => setGoalOpen(true)}>
+            <Text style={[styles.selectText, !goal && styles.placeholderText]}>
+              {goal || 'Select Goal'}
+            </Text>
+          </TouchableOpacity>
+          <Button
+            title={saving ? 'Saving...' : 'Save'}
+            onPress={handleSave}
+            disabled={saving}
+            style={styles.saveButton}
+          />
+        </View>
+      </ResponsiveContainer>
 
       {/* Gender Modal */}
       <Modal transparent visible={genderOpen} animationType="fade" onRequestClose={() => setGenderOpen(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setGenderOpen(false)} />
+          <View style={[styles.modalCard, isWide && styles.desktopModalCard]}>
             <Text style={styles.modalTitle}>Select Gender</Text>
             {genderOptions.map((opt) => (
-              <TouchableOpacity key={opt} style={styles.option} onPress={() => { setGender(opt); setGenderOpen(false); }}>
+              <TouchableOpacity key={opt} style={[styles.option, webClickable]} onPress={() => { setGender(opt); setGenderOpen(false); }}>
                 <Text style={styles.optionText}>{opt}</Text>
               </TouchableOpacity>
             ))}
@@ -149,10 +158,11 @@ export default function CompleteProfileScreen() {
       {/* Activity Level Modal */}
       <Modal transparent visible={activityOpen} animationType="fade" onRequestClose={() => setActivityOpen(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActivityOpen(false)} />
+          <View style={[styles.modalCard, isWide && styles.desktopModalCard]}>
             <Text style={styles.modalTitle}>Activity Level</Text>
             {activityOptions.map((opt) => (
-              <TouchableOpacity key={opt} style={styles.option} onPress={() => { setActivityLevel(opt); setActivityOpen(false); }}>
+              <TouchableOpacity key={opt} style={[styles.option, webClickable]} onPress={() => { setActivityLevel(opt); setActivityOpen(false); }}>
                 <Text style={styles.optionText}>{opt}</Text>
               </TouchableOpacity>
             ))}
@@ -164,10 +174,11 @@ export default function CompleteProfileScreen() {
       {/* Goal Modal */}
       <Modal transparent visible={goalOpen} animationType="fade" onRequestClose={() => setGoalOpen(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setGoalOpen(false)} />
+          <View style={[styles.modalCard, isWide && styles.desktopModalCard]}>
             <Text style={styles.modalTitle}>Goal</Text>
             {goalOptions.map((opt) => (
-              <TouchableOpacity key={opt} style={styles.option} onPress={() => { setGoal(opt); setGoalOpen(false); }}>
+              <TouchableOpacity key={opt} style={[styles.option, webClickable]} onPress={() => { setGoal(opt); setGoalOpen(false); }}>
                 <Text style={styles.optionText}>{opt}</Text>
               </TouchableOpacity>
             ))}
@@ -186,9 +197,16 @@ const getStyles = (colors: any) => StyleSheet.create({
     backgroundColor: colors.background,
     justifyContent: 'center',
   },
+  webCard: {
+    backgroundColor: colors.card,
+    borderRadius: ThemeTokens.radius.xl,
+    padding: ThemeTokens.spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...ThemeTokens.shadow.card,
+  },
   title: {
-    fontSize: ThemeTokens.typography.title,
-    fontWeight: '800',
+    ...ThemeTokens.textStyles.screenTitle,
     marginBottom: ThemeTokens.spacing.xl,
     color: colors.primary,
     textAlign: 'center',
@@ -196,18 +214,21 @@ const getStyles = (colors: any) => StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: ThemeTokens.radius.lg,
-    padding: ThemeTokens.spacing.md,
+    borderRadius: ThemeTokens.radius.md,
+    paddingHorizontal: ThemeTokens.spacing.md,
+    minHeight: ThemeTokens.dimensions.inputHeight,
     marginBottom: ThemeTokens.spacing.md,
     backgroundColor: colors.cardHighlight,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
   },
   select: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: ThemeTokens.radius.lg,
-    padding: ThemeTokens.spacing.md,
+    borderRadius: ThemeTokens.radius.md,
+    paddingHorizontal: ThemeTokens.spacing.md,
+    minHeight: ThemeTokens.dimensions.inputHeight,
+    justifyContent: 'center',
     marginBottom: ThemeTokens.spacing.md,
     backgroundColor: colors.cardHighlight,
   },
@@ -234,6 +255,9 @@ const getStyles = (colors: any) => StyleSheet.create({
     borderRadius: ThemeTokens.radius.lg,
     padding: ThemeTokens.spacing.lg,
     ...ThemeTokens.shadow.card,
+  },
+  desktopModalCard: {
+    maxWidth: 420,
   },
   modalTitle: {
     fontSize: 18,

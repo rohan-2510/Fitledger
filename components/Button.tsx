@@ -63,15 +63,15 @@ export const Button: React.FC<ButtonProps> = ({
   const getTextStyle = (): TextStyle => {
     switch (variant) {
       case 'primary':
-        return { color: '#000000', fontWeight: '700', fontSize: ThemeTokens.typography.body };
+        return { ...ThemeTokens.textStyles.button, color: colors.onPrimary, fontWeight: '700' };
       case 'secondary':
-        return { color: colors.text, fontWeight: '600', fontSize: ThemeTokens.typography.body };
+        return { ...ThemeTokens.textStyles.button, color: colors.text };
       case 'outline':
-        return { color: colors.text, fontWeight: '600', fontSize: ThemeTokens.typography.body };
+        return { ...ThemeTokens.textStyles.button, color: colors.text };
       case 'text':
-        return { color: colors.primary, fontWeight: '600', fontSize: ThemeTokens.typography.body };
+        return { ...ThemeTokens.textStyles.button, color: colors.primary };
       default:
-        return { color: '#000000', fontWeight: '700', fontSize: ThemeTokens.typography.body };
+        return { ...ThemeTokens.textStyles.button, color: colors.onPrimary, fontWeight: '700' };
     }
   };
 
@@ -95,7 +95,7 @@ export const Button: React.FC<ButtonProps> = ({
       accessibilityState={{ disabled: disabled || loading }}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : colors.primary} />
+        <ActivityIndicator color={variant === 'primary' ? colors.onPrimary : colors.primary} />
       ) : (
         <>
           {icon && <View style={styles.iconContainer}>{icon}</View>}
@@ -111,22 +111,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: ThemeTokens.radius.full, // Pill shaped by default
+    borderRadius: ThemeTokens.radius.md,
   },
   sizeSm: {
     paddingVertical: ThemeTokens.spacing.xs,
     paddingHorizontal: ThemeTokens.spacing.md,
-    minHeight: 36,
+    minHeight: ThemeTokens.dimensions.buttonHeightSm,
   },
   sizeMd: {
     paddingVertical: ThemeTokens.spacing.sm,
     paddingHorizontal: ThemeTokens.spacing.lg,
-    minHeight: 48,
+    minHeight: ThemeTokens.dimensions.buttonHeightMd,
   },
   sizeLg: {
     paddingVertical: ThemeTokens.spacing.md,
     paddingHorizontal: ThemeTokens.spacing.xl,
-    minHeight: 56,
+    minHeight: ThemeTokens.dimensions.buttonHeightLg,
   },
   disabledButton: {
     opacity: 0.5,

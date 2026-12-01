@@ -1,15 +1,17 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useResponsive } from "@/hooks/use-responsive";
 import { db } from '@/utils/firebase';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ProfileImageDisplay } from '../../components/ProfileImageDisplay';
 import { ProfileModal } from '../../components/ProfileModal';
+import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Colors } from '../../constants/Colors';
 import { ThemeTokens } from '../../constants/ThemeTokens';
@@ -71,6 +73,8 @@ const NutritionScreen: React.FC = () => {
   const theme = useColorScheme() ?? 'dark';
   const colors = Colors[theme];
   const styles = useMemo(() => getStyles(colors), [colors]);
+  const { isWide, showSidebar } = useResponsive();
+  const webClickable = Platform.OS === 'web' ? ({ cursor: 'pointer', userSelect: 'none' } as const) : undefined;
 
   useEffect(() => {
     if (user?.id && isLoggedIn) {
@@ -349,111 +353,156 @@ const NutritionScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header Section */}
-        <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
-          <View style={styles.headerTextContainer}>
-            <Text style={styles.title}>Nutrition Diary</Text>
-            <Text style={styles.subtitle}>Track your daily macros</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <ThemeToggle size={20} />
-            <View style={styles.profileImageWrap}>
-              <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, showSidebar && styles.desktopScrollContent]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ResponsiveContainer>
+          {/* Header Section */}
+          <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.title}>Nutrition Diary</Text>
+              <Text style={styles.subtitle}>Track your daily macros</Text>
             </View>
-          </View>
-        </Animated.View>
-
-        {/* Date Selector */}
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
-          <View style={styles.dateSelector}>
-            <TouchableOpacity onPress={() => changeDate(-1)} style={styles.dateButton}>
-              <MaterialIcons name="chevron-left" size={24} color={colors.text} />
-            </TouchableOpacity>
-            <Text style={styles.dateText}>
-              {selectedDate.toDateString() === new Date().toDateString() ? 'Today, ' : ''}
-              {formatDisplayDate(selectedDate)}
-            </Text>
-            <TouchableOpacity onPress={() => changeDate(1)} style={styles.dateButton}>
-              <MaterialIcons name="chevron-right" size={24} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
-
-        {/* Daily Summary */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <Card style={styles.summaryCard}>
-            <View style={styles.caloriesHeader}>
-              <View>
-                <Text style={styles.caloriesLabel}>Calories Consumed</Text>
-                <Text style={styles.caloriesValue}>
-                  {Math.round(total.calories)} <Text style={styles.caloriesGoal}>/ {user?.macros?.calories || 0}</Text>
-                </Text>
-              </View>
-              <View style={[styles.progressCircle, { backgroundColor: total.calories > (user?.macros?.calories || 0) ? colors.error + '20' : colors.primary + '20' }]}>
-                <MaterialIcons name="local-dining" size={24} color={total.calories > (user?.macros?.calories || 0) ? colors.error : colors.primary} />
-              </View>
-            </View>
-            
-            <View style={styles.mainProgressTrack}>
-              <View 
-                style={[
-                  styles.mainProgressFill, 
-                  { 
-                    width: `${Math.min((total.calories / (user?.macros?.calories || 1)) * 100, 100)}%`,
-                    backgroundColor: total.calories > (user?.macros?.calories || 0) ? colors.error : colors.primary
-                  }
-                ]} 
+            {showSidebar ? (
+              <Button
+                variant="primary"
+                onPress={() => setModalVisible(true)}
+                icon={<MaterialIcons name="add" size={20} color={colors.onPrimary} />}
+                title="Add Food"
+                size="sm"
               />
+            ) : (
+              <View style={styles.headerActions}>
+                <ThemeToggle size={20} />
+                <View style={styles.profileImageWrap}>
+                  <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
+                </View>
+              </View>
+            )}
+          </Animated.View>
+
+          {/* Date Selector */}
+          <Animated.View entering={FadeInDown.delay(100).springify()}>
+            <View style={styles.dateSelector}>
+              <TouchableOpacity onPress={() => changeDate(-1)} style={[styles.dateButton, webClickable]}>
+                <MaterialIcons name="chevron-left" size={24} color={colors.text} />
+              </TouchableOpacity>
+              <Text style={styles.dateText}>
+                {selectedDate.toDateString() === new Date().toDateString() ? 'Today, ' : ''}
+                {formatDisplayDate(selectedDate)}
+              </Text>
+              <TouchableOpacity onPress={() => changeDate(1)} style={[styles.dateButton, webClickable]}>
+                <MaterialIcons name="chevron-right" size={24} color={colors.text} />
+              </TouchableOpacity>
             </View>
+          </Animated.View>
 
-            <View style={styles.macrosRow}>
-              {renderMacroPill('Protein', total.protein, user?.macros?.protein || 0, colors.protein)}
-              {renderMacroPill('Carbs', total.carbs, user?.macros?.carbs || 0, colors.carbs)}
-              {renderMacroPill('Fat', total.fat, user?.macros?.fat || 0, colors.fat)}
+          {/* Daily Summary */}
+          <Animated.View entering={FadeInDown.delay(200).springify()}>
+            <Card style={styles.summaryCard}>
+              <View style={styles.caloriesHeader}>
+                <View>
+                  <Text style={styles.caloriesLabel}>Calories Consumed</Text>
+                  <Text style={styles.caloriesValue}>
+                    {Math.round(total.calories)} <Text style={styles.caloriesGoal}>/ {user?.macros?.calories || 0}</Text>
+                  </Text>
+                </View>
+                <View style={[styles.progressCircle, { backgroundColor: total.calories > (user?.macros?.calories || 0) ? colors.error + '20' : colors.primary + '20' }]}>
+                  <MaterialIcons name="local-dining" size={24} color={total.calories > (user?.macros?.calories || 0) ? colors.error : colors.primary} />
+                </View>
+              </View>
+
+              <View style={styles.mainProgressTrack}>
+                <View
+                  style={[
+                    styles.mainProgressFill,
+                    {
+                      width: `${Math.min((total.calories / (user?.macros?.calories || 1)) * 100, 100)}%`,
+                      backgroundColor: total.calories > (user?.macros?.calories || 0) ? colors.error : colors.primary
+                    }
+                  ]}
+                />
+              </View>
+
+              <View style={styles.macrosRow}>
+                {renderMacroPill('Protein', total.protein, user?.macros?.protein || 0, colors.protein)}
+                {renderMacroPill('Carbs', total.carbs, user?.macros?.carbs || 0, colors.carbs)}
+                {renderMacroPill('Fat', total.fat, user?.macros?.fat || 0, colors.fat)}
+              </View>
+
+              {(total.protein > 0 || total.carbs > 0 || total.fat > 0) && (() => {
+                const proteinKcal = total.protein * 4;
+                const carbsKcal = total.carbs * 4;
+                const fatKcal = total.fat * 9;
+                const macroKcalSum = proteinKcal + carbsKcal + fatKcal || 1;
+                const pPct = Math.round((proteinKcal / macroKcalSum) * 100);
+                const cPct = Math.round((carbsKcal / macroKcalSum) * 100);
+                const fPct = Math.max(0, 100 - pPct - cPct);
+                return (
+                  <View style={styles.macroSplitSection}>
+                    <View style={styles.macroSplitHeader}>
+                      <Text style={styles.macroSplitLabel}>Macro Calorie Split</Text>
+                      <Text style={styles.macroSplitLegend}>
+                        P {pPct}% · C {cPct}% · F {fPct}%
+                      </Text>
+                    </View>
+                    <View style={styles.macroSplitTrack}>
+                      {pPct > 0 && <View style={[styles.macroSplitSegment, { width: `${pPct}%`, backgroundColor: colors.protein }]} />}
+                      {cPct > 0 && <View style={[styles.macroSplitSegment, { width: `${cPct}%`, backgroundColor: colors.carbs }]} />}
+                      {fPct > 0 && <View style={[styles.macroSplitSegment, { width: `${fPct}%`, backgroundColor: colors.fat }]} />}
+                    </View>
+                  </View>
+                );
+              })()}
+            </Card>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(300).springify()}>
+            <View style={styles.mealListHeader}>
+              <Text style={styles.sectionTitle}>Meals</Text>
             </View>
-          </Card>
-        </Animated.View>
+            <View style={[styles.mealList, isWide && styles.desktopMealGrid]}>
+              {meals.map((meal) => (
+                <View key={meal.id} style={isWide ? styles.desktopMealGridItem : undefined}>
+                  {renderMealItem({ item: meal })}
+                </View>
+              ))}
+            </View>
+          </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(300).springify()}>
-          <View style={styles.mealListHeader}>
-            <Text style={styles.sectionTitle}>Meals</Text>
-          </View>
-          <View style={styles.mealList}>
-            {meals.map((meal) => (
-              <View key={meal.id}>{renderMealItem({ item: meal })}</View>
-            ))}
-          </View>
-        </Animated.View>
-
-        <View style={styles.bottomPadding} />
+          <View style={[styles.bottomPadding, showSidebar && { height: 48 }]} />
+        </ResponsiveContainer>
       </ScrollView>
 
-      {/* Floating Action Button */}
-      <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.fabContainer}>
-        <Button
-          variant="primary"
-          onPress={() => setModalVisible(true)}
-          style={styles.fabButton}
-          icon={<MaterialIcons name="add" size={24} color={theme === 'dark' ? colors.background : '#fff'} />}
-          title="Add Food"
-        />
-      </Animated.View>
+      {/* Floating Action Button (mobile / native) */}
+      {!showSidebar && (
+        <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.fabContainer}>
+          <Button
+            variant="primary"
+            onPress={() => setModalVisible(true)}
+            style={styles.fabButton}
+            icon={<MaterialIcons name="add" size={22} color={colors.onPrimary} />}
+            title="Add Food"
+          />
+        </Animated.View>
+      )}
 
       {/* Modern Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
+      <Modal visible={modalVisible} animationType={isWide ? 'fade' : 'slide'} transparent={true} onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardAvoidingView}
         >
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => { Keyboard.dismiss(); setModalVisible(false); }}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={styles.modalContent}>
+          <View style={[styles.modalOverlay, isWide && styles.desktopModalOverlay]}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => { Keyboard.dismiss(); setModalVisible(false); }}
+            />
+            <View style={[styles.modalContent, isWide && styles.desktopModalContent]}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Log Meal</Text>
-                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeIcon}>
+                <TouchableOpacity onPress={() => setModalVisible(false)} style={[styles.closeIcon, webClickable]}>
                   <MaterialIcons name="close" size={24} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -557,7 +606,31 @@ const getStyles = (colors: any) => StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: ThemeTokens.spacing.lg,
-    paddingTop: 60,
+    paddingTop: 48,
+  },
+  desktopScrollContent: {
+    paddingHorizontal: ThemeTokens.spacing.xl,
+    paddingTop: ThemeTokens.spacing.xl,
+  },
+  desktopMealGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: ThemeTokens.spacing.md,
+  },
+  desktopMealGridItem: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    minWidth: 300,
+  },
+  desktopModalOverlay: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: ThemeTokens.spacing.lg,
+  },
+  desktopModalContent: {
+    maxWidth: 560,
+    width: '100%',
+    borderRadius: ThemeTokens.radius.xl,
   },
   header: {
     flexDirection: 'row',
@@ -569,10 +642,8 @@ const getStyles = (colors: any) => StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: ThemeTokens.typography.display,
-    fontWeight: '800',
+    ...ThemeTokens.textStyles.screenTitle,
     color: colors.text,
-    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: ThemeTokens.typography.body,
@@ -627,8 +698,8 @@ const getStyles = (colors: any) => StyleSheet.create({
     marginBottom: 4,
   },
   caloriesValue: {
-    fontSize: 36,
-    fontWeight: '800',
+    ...ThemeTokens.textStyles.stat,
+    fontSize: 32,
     color: colors.text,
   },
   caloriesGoal: {
@@ -693,12 +764,44 @@ const getStyles = (colors: any) => StyleSheet.create({
     height: '100%',
     borderRadius: 2,
   },
+  macroSplitSection: {
+    marginTop: ThemeTokens.spacing.md,
+    paddingTop: ThemeTokens.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  macroSplitHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  macroSplitLabel: {
+    ...ThemeTokens.textStyles.caption,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  macroSplitLegend: {
+    ...ThemeTokens.textStyles.caption,
+    color: colors.textSecondary,
+  },
+  macroSplitTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.track,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    gap: 2,
+  },
+  macroSplitSegment: {
+    height: '100%',
+    borderRadius: 2,
+  },
   mealListHeader: {
     marginBottom: ThemeTokens.spacing.md,
   },
   sectionTitle: {
-    fontSize: ThemeTokens.typography.headline,
-    fontWeight: '700',
+    ...ThemeTokens.textStyles.sectionTitle,
     color: colors.text,
   },
   mealList: {
@@ -776,15 +879,11 @@ const getStyles = (colors: any) => StyleSheet.create({
   },
   fabContainer: {
     position: 'absolute',
-    bottom: 100, // Above the floating tab bar
+    bottom: 92, // Above the compact bottom tab bar
     right: 20,
   },
   fabButton: {
-    elevation: 8,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
+    ...ThemeTokens.shadow.button,
   },
   bottomPadding: {
     height: 140, // Space for fab + tab bar
@@ -855,7 +954,7 @@ const getStyles = (colors: any) => StyleSheet.create({
     fontWeight: '600',
   },
   sectionPillTextActive: {
-    color: '#000000', // Black for primary contrast
+    color: colors.onPrimary,
   },
   input: {
     backgroundColor: colors.cardHighlight,

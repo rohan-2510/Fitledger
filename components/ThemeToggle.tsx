@@ -32,7 +32,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ size = 20, style }) =>
       <MaterialIcons
         name={theme === 'dark' ? 'wb-sunny' : 'nightlight-round'}
         size={size}
-        color={theme === 'dark' ? '#FBBF24' : '#6366F1'}
+        color={theme === 'dark' ? colors.warning : colors.secondary}
       />
     </TouchableOpacity>
   );

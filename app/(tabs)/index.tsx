@@ -1,11 +1,12 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useResponsive } from "@/hooks/use-responsive";
 import { db } from '@/utils/firebase';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { doc, getDoc } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Dimensions,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import { Card } from '../../components/Card';
 import { ProfileImageDisplay } from '../../components/ProfileImageDisplay';
 import { ProfileModal } from '../../components/ProfileModal';
 import { ProgressBar } from '../../components/ProgressBar';
+import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Colors } from '../../constants/Colors';
 import { ThemeTokens } from '../../constants/ThemeTokens';
@@ -62,6 +64,8 @@ export default function DashboardScreen() {
   const theme = useColorScheme() ?? 'dark';
   const colors = Colors[theme];
   const styles = useMemo(() => getStyles(colors), [colors]);
+  const { isWide, showSidebar } = useResponsive();
+  const webClickable = Platform.OS === 'web' ? ({ cursor: 'pointer', userSelect: 'none' } as const) : undefined;
 
   const getInsightColor = (priority: string): string => {
     switch (priority) {
@@ -74,7 +78,7 @@ export default function DashboardScreen() {
 
   const getBmiColor = (category: string): string => {
     switch (category) {
-      case 'Underweight': return '#3B82F6';
+      case 'Underweight': return colors.info;
       case 'Normal': return colors.success;
       case 'Overweight': return colors.warning;
       case 'Obese': return colors.error;
@@ -152,144 +156,180 @@ export default function DashboardScreen() {
   const handleLogin = () => { setIsProfileModalVisible(false); router.push('/login' as never); };
   const handleCreateAccount = () => { setIsProfileModalVisible(false); router.push('/register' as never); };
 
+  const heroCardNode = (
+    <Animated.View entering={FadeInDown.delay(100).springify()} style={isWide ? styles.desktopHeroCol : undefined}>
+      <Card style={[styles.heroCard, isWide && styles.desktopHeroCard]}>
+        <View style={styles.heroHeader}>
+          <View style={styles.heroIconBox}>
+            <MaterialIcons name="local-fire-department" size={24} color={colors.primary} />
+          </View>
+          <TouchableOpacity onPress={() => router.push('/(tabs)/nutrition')} style={[styles.heroAction, webClickable]}>
+            <Text style={styles.heroActionText}>Log Meal</Text>
+            <MaterialIcons name="add" size={16} color={colors.onPrimary} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.heroMain}>
+          {requiredCalories > 0 ? (
+            <>
+              <Text style={styles.heroLabel}>{isOverTarget ? 'Over Target By' : 'Calories Remaining'}</Text>
+              <Text style={[styles.heroValue, isOverTarget && { color: colors.error }]}>
+                {Math.abs(Math.round(remainingCalories))}
+              </Text>
+
+              <View style={styles.progressWrapper}>
+                <ProgressBar
+                  progress={requiredCalories > 0 ? dailyCalories / requiredCalories : 0}
+                  color={isOverTarget ? colors.error : colors.primary}
+                  height={12}
+                />
+              </View>
+
+              <View style={styles.heroFooter}>
+                <Text style={styles.heroFooterText}>Intake: <Text style={styles.heroFooterValue}>{Math.round(dailyCalories)}</Text></Text>
+                <Text style={styles.heroFooterText}>Target: <Text style={styles.heroFooterValue}>{Math.round(requiredCalories)}</Text></Text>
+              </View>
+            </>
+          ) : (
+            <View style={styles.emptyState}>
+              <Text style={styles.heroLabel}>No Goal Set</Text>
+              <Text style={styles.emptyStateText}>Complete your profile to get a personalized calorie target.</Text>
+              <TouchableOpacity style={[styles.outlinePill, webClickable]} onPress={() => setIsProfileModalVisible(true)}>
+                <Text style={styles.outlinePillText}>Set Goal</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </Card>
+    </Animated.View>
+  );
+
+  const statsNodes = (
+    <Animated.View entering={FadeInDown.delay(200).springify()} style={isWide ? styles.desktopStatsCol : styles.statsRow}>
+      <TouchableOpacity activeOpacity={0.8} style={[styles.flex1, webClickable]} onPress={() => router.push('/(tabs)/expense')}>
+        <Card style={[styles.miniCard, isWide && styles.desktopMiniCard]}>
+          <View style={[styles.miniIconBox, { backgroundColor: colors.success + '20' }]}>
+            <MaterialIcons name="account-balance-wallet" size={20} color={colors.success} />
+          </View>
+          <Text style={styles.miniCardLabel}>{"Today's Spend"}</Text>
+          <Text style={styles.miniCardValue}>₹{dailyExpenses.toLocaleString()}</Text>
+        </Card>
+      </TouchableOpacity>
+
+      {isLoggedIn && user?.macros?.bmi ? (
+        <Card style={[styles.miniCard, styles.flex1, isWide && styles.desktopMiniCard]}>
+          <View style={[styles.miniIconBox, { backgroundColor: colors.info + '20' }]}>
+            <MaterialIcons name="monitor-weight" size={20} color={colors.info} />
+          </View>
+          <Text style={styles.miniCardLabel}>Your BMI</Text>
+          <View style={styles.bmiValueRow}>
+            <Text style={styles.miniCardValue}>{user.macros.bmi}</Text>
+            <View style={[styles.miniBadge, { backgroundColor: getBmiColor(user.macros.bmiCategory) + '20' }]}>
+              <Text style={[styles.miniBadgeText, { color: getBmiColor(user.macros.bmiCategory) }]}>{user.macros.bmiCategory}</Text>
+            </View>
+          </View>
+        </Card>
+      ) : (
+        <Card style={[styles.miniCard, styles.flex1, isWide && styles.desktopMiniCard]}>
+          <View style={[styles.miniIconBox, { backgroundColor: colors.gray + '20' }]}>
+            <MaterialIcons name="person" size={20} color={colors.gray} />
+          </View>
+          <Text style={styles.miniCardLabel}>Your BMI</Text>
+          <Text style={[styles.miniCardValue, { color: colors.textSecondary, fontSize: 16 }]}>Setup Profile</Text>
+        </Card>
+      )}
+    </Animated.View>
+  );
+
+  const insightsNode = isLoggedIn && healthInsights.length > 0 ? (
+    <Animated.View entering={FadeInDown.delay(300).springify()} style={[styles.section, isWide && styles.desktopLeftCol]}>
+      <Text style={styles.sectionTitle}>Smart Insights</Text>
+      {healthInsights.slice(0, 3).map((insight: HealthInsight) => (
+        <TouchableOpacity
+          key={insight.id}
+          style={[styles.insightItem, webClickable]}
+          onPress={() => { if (insight.type === 'nutrition') router.push('/(tabs)/nutrition'); }}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.insightIcon, { backgroundColor: getInsightColor(insight.priority) + '15' }]}>
+            <MaterialIcons name={insight.icon as any} size={20} color={getInsightColor(insight.priority)} />
+          </View>
+          <View style={styles.insightTextWrap}>
+            <Text style={styles.insightTitle}>{insight.title}</Text>
+            <Text style={styles.insightDesc}>{insight.message}</Text>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </Animated.View>
+  ) : null;
+
+  const tipNode = (
+    <Animated.View entering={FadeInDown.delay(400).springify()} style={[styles.section, isWide && styles.desktopRightCol]}>
+      <Text style={styles.sectionTitle}>Daily Wellness Tip</Text>
+      <Card style={styles.tipCard}>
+        <Text style={styles.tipText}>{dailyTip}</Text>
+        <TouchableOpacity style={[styles.tipRefresh, webClickable]} onPress={() => setDailyTip(fitnessTips[Math.floor(Math.random() * fitnessTips.length)])}>
+          <MaterialIcons name="refresh" size={16} color={colors.textSecondary} />
+          <Text style={styles.tipRefreshText}>Refresh</Text>
+        </TouchableOpacity>
+      </Card>
+    </Animated.View>
+  );
+
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
-          <View style={styles.headerTextContainer}>
-            <Text style={styles.dateText}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
-            <Text style={styles.greeting}>Hi, {user?.name?.split(' ')[0] || user?.username || 'Guest'} 👋</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <ThemeToggle size={20} />
-            <View style={styles.profileImageWrap}>
-              <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          showSidebar && styles.desktopScrollContent,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ResponsiveContainer>
+          <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.dateText}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+              <Text style={styles.greeting}>Hi, {user?.name?.split(' ')[0] || user?.username || 'Guest'} 👋</Text>
             </View>
-          </View>
-        </Animated.View>
-
-        {showSuccess && (
-          <Animated.View entering={FadeInDown} style={styles.successToast}>
-            <MaterialIcons name="check-circle" size={20} color={colors.background} />
-            <Text style={styles.successToastText}>Profile updated successfully</Text>
+            {!showSidebar && (
+              <View style={styles.headerActions}>
+                <ThemeToggle size={20} />
+                <View style={styles.profileImageWrap}>
+                  <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
+                </View>
+              </View>
+            )}
           </Animated.View>
-        )}
 
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
-          <Card style={styles.heroCard}>
-            <View style={styles.heroHeader}>
-              <View style={styles.heroIconBox}>
-                <MaterialIcons name="local-fire-department" size={24} color={colors.primary} />
-              </View>
-              <TouchableOpacity onPress={() => router.push('/(tabs)/nutrition')} style={styles.heroAction}>
-                <Text style={styles.heroActionText}>Log Meal</Text>
-                <MaterialIcons name="add" size={16} color={colors.background} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.heroMain}>
-              {requiredCalories > 0 ? (
-                <>
-                  <Text style={styles.heroLabel}>{isOverTarget ? 'Over Target By' : 'Calories Remaining'}</Text>
-                  <Text style={[styles.heroValue, isOverTarget && { color: colors.error }]}>
-                    {Math.abs(Math.round(remainingCalories))}
-                  </Text>
-                  
-                  <View style={styles.progressWrapper}>
-                    <ProgressBar
-                      progress={requiredCalories > 0 ? dailyCalories / requiredCalories : 0}
-                      color={isOverTarget ? colors.error : colors.primary}
-                      height={12}
-                    />
-                  </View>
-                  
-                  <View style={styles.heroFooter}>
-                    <Text style={styles.heroFooterText}>Intake: <Text style={styles.heroFooterValue}>{Math.round(dailyCalories)}</Text></Text>
-                    <Text style={styles.heroFooterText}>Target: <Text style={styles.heroFooterValue}>{Math.round(requiredCalories)}</Text></Text>
-                  </View>
-                </>
-              ) : (
-                <View style={styles.emptyState}>
-                  <Text style={styles.heroLabel}>No Goal Set</Text>
-                  <Text style={styles.emptyStateText}>Complete your profile to get a personalized calorie target.</Text>
-                  <TouchableOpacity style={styles.outlinePill} onPress={() => setIsProfileModalVisible(true)}>
-                    <Text style={styles.outlinePillText}>Set Goal</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          </Card>
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.statsRow}>
-          <TouchableOpacity activeOpacity={0.8} style={styles.flex1} onPress={() => router.push('/(tabs)/expense')}>
-            <Card style={styles.miniCard}>
-              <View style={[styles.miniIconBox, { backgroundColor: colors.success + '20' }]}>
-                <MaterialIcons name="account-balance-wallet" size={20} color={colors.success} />
-              </View>
-              <Text style={styles.miniCardLabel}>Today's Spend</Text>
-              <Text style={styles.miniCardValue}>₹{dailyExpenses.toLocaleString()}</Text>
-            </Card>
-          </TouchableOpacity>
-
-          {isLoggedIn && user?.macros?.bmi ? (
-            <Card style={[styles.miniCard, styles.flex1]}>
-              <View style={[styles.miniIconBox, { backgroundColor: colors.info + '20' }]}>
-                <MaterialIcons name="monitor-weight" size={20} color={colors.info} />
-              </View>
-              <Text style={styles.miniCardLabel}>Your BMI</Text>
-              <View style={styles.bmiValueRow}>
-                <Text style={styles.miniCardValue}>{user.macros.bmi}</Text>
-                <View style={[styles.miniBadge, { backgroundColor: getBmiColor(user.macros.bmiCategory) + '20' }]}>
-                  <Text style={[styles.miniBadgeText, { color: getBmiColor(user.macros.bmiCategory) }]}>{user.macros.bmiCategory}</Text>
-                </View>
-              </View>
-            </Card>
-          ) : (
-            <Card style={[styles.miniCard, styles.flex1]}>
-              <View style={[styles.miniIconBox, { backgroundColor: colors.gray + '20' }]}>
-                <MaterialIcons name="person" size={20} color={colors.gray} />
-              </View>
-              <Text style={styles.miniCardLabel}>Your BMI</Text>
-              <Text style={[styles.miniCardValue, { color: colors.textSecondary, fontSize: 16 }]}>Setup Profile</Text>
-            </Card>
+          {showSuccess && (
+            <Animated.View entering={FadeInDown} style={styles.successToast}>
+              <MaterialIcons name="check-circle" size={20} color={colors.onPrimary} />
+              <Text style={styles.successToastText}>Profile updated successfully</Text>
+            </Animated.View>
           )}
-        </Animated.View>
 
-        {isLoggedIn && healthInsights.length > 0 && (
-          <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.section}>
-            <Text style={styles.sectionTitle}>Smart Insights</Text>
-            {healthInsights.slice(0, 3).map((insight: HealthInsight, index) => (
-              <TouchableOpacity
-                key={insight.id}
-                style={styles.insightItem}
-                onPress={() => { if (insight.type === 'nutrition') router.push('/(tabs)/nutrition'); }}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.insightIcon, { backgroundColor: getInsightColor(insight.priority) + '15' }]}>
-                  <MaterialIcons name={insight.icon as any} size={20} color={getInsightColor(insight.priority)} />
-                </View>
-                <View style={styles.insightTextWrap}>
-                  <Text style={styles.insightTitle}>{insight.title}</Text>
-                  <Text style={styles.insightDesc}>{insight.message}</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </Animated.View>
-        )}
+          {isWide ? (
+            <>
+              <View style={styles.desktopTopGrid}>
+                {heroCardNode}
+                {statsNodes}
+              </View>
+              <View style={styles.desktopBottomGrid}>
+                {insightsNode}
+                {tipNode}
+              </View>
+            </>
+          ) : (
+            <>
+              {heroCardNode}
+              {statsNodes}
+              {insightsNode}
+              {tipNode}
+            </>
+          )}
 
-        <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.section}>
-          <Text style={styles.sectionTitle}>Daily Wellness Tip</Text>
-          <Card style={styles.tipCard}>
-            <Text style={styles.tipText}>{dailyTip}</Text>
-            <TouchableOpacity style={styles.tipRefresh} onPress={() => setDailyTip(fitnessTips[Math.floor(Math.random() * fitnessTips.length)])}>
-              <MaterialIcons name="refresh" size={16} color={colors.textSecondary} />
-              <Text style={styles.tipRefreshText}>Refresh</Text>
-            </TouchableOpacity>
-          </Card>
-        </Animated.View>
-
-        <View style={styles.bottomPadding} />
+          <View style={[styles.bottomPadding, showSidebar && { height: 48 }]} />
+        </ResponsiveContainer>
       </ScrollView>
 
       <ProfileModal
@@ -313,39 +353,75 @@ const getStyles = (colors: any) => StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: ThemeTokens.spacing.lg,
-    paddingTop: 60,
+    paddingTop: 48,
+  },
+  desktopScrollContent: {
+    paddingHorizontal: ThemeTokens.spacing.xl,
+    paddingTop: ThemeTokens.spacing.xl,
+  },
+  desktopTopGrid: {
+    flexDirection: 'row',
+    gap: ThemeTokens.spacing.lg,
+    marginBottom: ThemeTokens.spacing.lg,
+    alignItems: 'stretch',
+  },
+  desktopHeroCol: {
+    flex: 1.35,
+  },
+  desktopHeroCard: {
+    flex: 1,
+    marginBottom: 0,
+    justifyContent: 'space-between',
+  },
+  desktopStatsCol: {
+    flex: 1,
+    gap: ThemeTokens.spacing.md,
+  },
+  desktopMiniCard: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  desktopBottomGrid: {
+    flexDirection: 'row',
+    gap: ThemeTokens.spacing.lg,
+    alignItems: 'flex-start',
+  },
+  desktopLeftCol: {
+    flex: 1.35,
+  },
+  desktopRightCol: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: ThemeTokens.spacing.xl,
+    marginBottom: ThemeTokens.spacing.lg,
   },
   headerTextContainer: {
     flex: 1,
   },
   dateText: {
-    fontSize: ThemeTokens.typography.caption,
+    ...ThemeTokens.textStyles.caption,
     color: colors.textSecondary,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     marginBottom: 4,
   },
   greeting: {
-    fontSize: ThemeTokens.typography.title,
-    fontWeight: '800',
+    ...ThemeTokens.textStyles.screenTitle,
     color: colors.text,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   profileImageWrap: {
     padding: 2,
     borderRadius: 99,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
   successToast: {
@@ -358,23 +434,23 @@ const getStyles = (colors: any) => StyleSheet.create({
     gap: 8,
   },
   successToastText: {
-    color: colors.background,
+    color: colors.onPrimary,
     fontWeight: '600',
   },
   heroCard: {
-    padding: ThemeTokens.spacing.xl,
-    backgroundColor: colors.cardHighlight,
+    padding: ThemeTokens.spacing.lg,
+    backgroundColor: colors.card,
   },
   heroHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: ThemeTokens.spacing.lg,
+    marginBottom: ThemeTokens.spacing.md,
   },
   heroIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: ThemeTokens.radius.md,
     backgroundColor: colors.primaryMuted,
     alignItems: 'center',
     justifyContent: 'center',
@@ -384,29 +460,28 @@ const getStyles = (colors: any) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.primary,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: ThemeTokens.radius.full,
+    paddingVertical: 7,
+    borderRadius: ThemeTokens.radius.sm,
     gap: 4,
   },
   heroActionText: {
-    color: colors.background,
-    fontWeight: '700',
-    fontSize: 12,
+    color: colors.onPrimary,
+    fontWeight: '600',
+    fontSize: 13,
   },
   heroMain: {
     alignItems: 'flex-start',
   },
   heroLabel: {
-    fontSize: ThemeTokens.typography.body,
+    ...ThemeTokens.textStyles.secondary,
     color: colors.textSecondary,
     fontWeight: '500',
   },
   heroValue: {
-    fontSize: 48,
-    fontWeight: '900',
+    ...ThemeTokens.textStyles.stat,
+    fontSize: 40,
     color: colors.text,
     marginVertical: 4,
-    letterSpacing: -1,
   },
   progressWrapper: {
     width: '100%',
@@ -498,10 +573,9 @@ const getStyles = (colors: any) => StyleSheet.create({
     marginBottom: ThemeTokens.spacing.xl,
   },
   sectionTitle: {
-    fontSize: ThemeTokens.typography.headline,
-    fontWeight: '700',
+    ...ThemeTokens.textStyles.sectionTitle,
     color: colors.text,
-    marginBottom: ThemeTokens.spacing.md,
+    marginBottom: ThemeTokens.spacing.sm,
   },
   insightItem: {
     flexDirection: 'row',
@@ -556,6 +630,6 @@ const getStyles = (colors: any) => StyleSheet.create({
     fontWeight: '600',
   },
   bottomPadding: {
-    height: 100,
+    height: 88,
   },
 });

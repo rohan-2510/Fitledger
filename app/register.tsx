@@ -1,8 +1,10 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useResponsive } from "@/hooks/use-responsive";
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
+import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { Colors } from '../constants/Colors';
 import { ThemeTokens } from '../constants/ThemeTokens';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +22,8 @@ export default function RegisterScreen() {
   const theme = useColorScheme() ?? 'dark';
   const colors = Colors[theme];
   const styles = useMemo(() => getStyles(colors), [colors]);
+  const { isWide } = useResponsive();
+  const webClickable = Platform.OS === 'web' ? ({ cursor: 'pointer', userSelect: 'none' } as const) : undefined;
 
   const handleRegister = async () => {
     if (!name || !email || !password || !confirmPassword) {
@@ -55,101 +59,114 @@ export default function RegisterScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Create Account</Text>
-      <Text style={styles.subtitle}>Start tracking your fitness and finance goals</Text>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ResponsiveContainer maxWidth={460}>
+        <View style={isWide ? styles.webCard : undefined}>
+          <Text style={styles.title}>Create Account</Text>
+          <Text style={styles.subtitle}>Start tracking your fitness and finance goals</Text>
 
-      <Text style={styles.label}>Full Name</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="John Doe"
-        placeholderTextColor={colors.placeholder}
-        value={name}
-        onChangeText={setName}
-      />
+          <Text style={styles.label}>Full Name</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="John Doe"
+            placeholderTextColor={colors.placeholder}
+            value={name}
+            onChangeText={setName}
+          />
 
-      <Text style={styles.label}>Email</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="you@example.com"
-        placeholderTextColor={colors.placeholder}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="you@example.com"
+            placeholderTextColor={colors.placeholder}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
 
-      <Text style={styles.label}>Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Create a password"
-        placeholderTextColor={colors.placeholder}
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
+          <Text style={styles.label}>Password</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Create a password"
+            placeholderTextColor={colors.placeholder}
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+          />
 
-      <Text style={styles.label}>Confirm Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Re-enter password"
-        placeholderTextColor={colors.placeholder}
-        secureTextEntry
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-      />
+          <Text style={styles.label}>Confirm Password</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Re-enter password"
+            placeholderTextColor={colors.placeholder}
+            secureTextEntry
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+          />
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Button
-        title={loading ? 'Creating account...' : 'Register'}
-        onPress={handleRegister}
-        disabled={loading}
-        style={styles.primaryButton}
-      />
+          <Button
+            title={loading ? 'Creating account...' : 'Register'}
+            onPress={handleRegister}
+            disabled={loading}
+            style={styles.primaryButton}
+          />
 
-      <TouchableOpacity style={styles.secondaryAction} onPress={() => router.replace('/login')}>
-        <Text style={styles.secondaryText}>Already have an account? <Text style={styles.linkText}>Login</Text></Text>
-      </TouchableOpacity>
+          <TouchableOpacity style={[styles.secondaryAction, webClickable]} onPress={() => router.replace('/login')}>
+            <Text style={styles.secondaryText}>Already have an account? <Text style={styles.linkText}>Login</Text></Text>
+          </TouchableOpacity>
 
-      <TouchableOpacity onPress={() => router.replace('/(tabs)')}>
-        <Text style={[styles.secondaryText, { marginTop: 24, textAlign: 'center' }]}>Skip for now</Text>
-      </TouchableOpacity>
-    </View>
+          <TouchableOpacity style={webClickable} onPress={() => router.replace('/(tabs)')}>
+            <Text style={[styles.secondaryText, { marginTop: 24, textAlign: 'center' }]}>Skip for now</Text>
+          </TouchableOpacity>
+        </View>
+      </ResponsiveContainer>
+    </ScrollView>
   );
 }
 
 const getStyles = (colors: any) => StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     padding: ThemeTokens.spacing.xl,
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
+  webCard: {
+    backgroundColor: colors.card,
+    borderRadius: ThemeTokens.radius.xl,
+    padding: ThemeTokens.spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...ThemeTokens.shadow.card,
+  },
   title: {
-    fontSize: ThemeTokens.typography.headline,
-    fontWeight: '800',
+    ...ThemeTokens.textStyles.screenTitle,
     color: colors.primary,
     marginBottom: ThemeTokens.spacing.xs,
   },
   subtitle: {
-    fontSize: 16,
+    ...ThemeTokens.textStyles.secondary,
     color: colors.textSecondary,
     marginBottom: ThemeTokens.spacing.xl,
   },
   label: {
-    fontSize: 14,
+    ...ThemeTokens.textStyles.label,
     color: colors.textSecondary,
     marginBottom: ThemeTokens.spacing.xs,
   },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: ThemeTokens.radius.lg,
-    padding: ThemeTokens.spacing.md,
+    borderRadius: ThemeTokens.radius.md,
+    paddingHorizontal: ThemeTokens.spacing.md,
+    minHeight: ThemeTokens.dimensions.inputHeight,
     marginBottom: ThemeTokens.spacing.md,
     backgroundColor: colors.cardHighlight,
     color: colors.text,
+    fontSize: 15,
   },
   error: {
     marginBottom: ThemeTokens.spacing.md,

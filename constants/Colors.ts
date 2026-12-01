@@ -1,83 +1,93 @@
-const tintColorLight = '#10B981';
-const tintColorDark = '#10B981';
+const tintColorLight = '#32866F';
+const tintColorDark = '#55B89A';
 
 export const Colors = {
   light: {
-    // Base Colors - softened warm slate to avoid blinding glare
-    background: '#F1F3F6', 
-    card: '#FFFFFF', 
-    text: '#1E293B', 
-    textSecondary: '#64748B', 
-    border: '#E2E8F0', 
+    // Soft Neutral Light Theme
+    background: '#F4F6F3',
+    backgroundSecondary: '#EDF1ED',
+    card: '#FFFFFF',
+    cardHighlight: '#F9FAF8',
+    text: '#202C32',
+    textSecondary: '#65747A',
+    textMuted: '#89969A',
+    border: '#E1E7E2',
 
-    // Brand / Primary
-    primary: '#10B981', // Emerald Green
-    primaryMuted: 'rgba(16, 185, 129, 0.12)',
-    
-    // Macros
-    protein: '#3B82F6', // Blue
-    carbs: '#F59E0B', // Amber
-    fat: '#EF4444', // Red
+    // Brand / Accents
+    primary: '#32866F',
+    primaryMuted: 'rgba(50, 134, 111, 0.11)',
+    onPrimary: '#FFFFFF',
+    secondary: '#648A9E',
+
+    // Coordinated Macro / Chart Palette
+    protein: '#648A9E',
+    carbs: '#B58A48',
+    fat: '#BD6666',
 
     // Semantic
-    success: '#10B981',
-    warning: '#F59E0B',
-    error: '#EF4444',
-    info: '#3B82F6',
-    
-    // Grays
-    gray: '#64748B',
-    lightGray: '#E2E8F0',
-    darkGray: '#334155',
-    placeholder: '#94A3B8',
-    
+    success: '#438B68',
+    warning: '#B58A48',
+    error: '#BD6666',
+    info: '#648A9E',
+
+    // Neutrals
+    gray: '#65747A',
+    lightGray: '#EDF1ED',
+    darkGray: '#202C32',
+    placeholder: '#89969A',
+
     // Specific UI
-    cardHighlight: '#E8ECF2',
     tabBar: '#FFFFFF',
-    track: 'rgba(15, 23, 42, 0.08)',
-    
+    track: 'rgba(32, 44, 50, 0.08)',
+
     // Standard Expo properties
     tint: tintColorLight,
-    tabIconDefault: '#94A3B8',
+    tabIconDefault: '#89969A',
     tabIconSelected: tintColorLight,
   },
   dark: {
-    // Base Colors - deep slate charcoal to avoid pitch-black eye strain
-    background: '#141824', 
-    card: '#1E2433', 
-    text: '#F1F5F9', 
-    textSecondary: '#94A3B8', 
-    border: '#2B3347', 
+    // Premium Midnight Dark Theme
+    background: '#101722',
+    backgroundSecondary: '#151F2C',
+    card: '#1B2735',
+    cardHighlight: '#223142',
+    text: '#E8EDF3',
+    textSecondary: '#9AA9BA',
+    textMuted: '#718196',
+    border: '#2B394A',
 
-    // Brand / Primary
-    primary: '#10B981', // Emerald Green
-    primaryMuted: 'rgba(16, 185, 129, 0.16)',
-    
-    // Macros
-    protein: '#60A5FA', // Accessible Blue
-    carbs: '#FBBF24', // Accessible Amber
-    fat: '#F87171', // Accessible Coral Red
+    // Brand / Accents
+    primary: '#55B89A',
+    primaryMuted: 'rgba(85, 184, 154, 0.14)',
+    onPrimary: '#0E1A18',
+    secondary: '#80A9C5',
+
+    // Coordinated Macro / Chart Palette
+    protein: '#80A9C5',
+    carbs: '#D9AE68',
+    fat: '#D77C7C',
 
     // Semantic
-    success: '#34D399',
-    warning: '#FBBF24',
-    error: '#F87171',
-    info: '#60A5FA',
-    
-    // Grays
-    gray: '#94A3B8',
-    lightGray: '#272E40',
-    darkGray: '#141824',
-    placeholder: '#64748B',
-    
+    success: '#65B88A',
+    warning: '#D9AE68',
+    error: '#D77C7C',
+    info: '#80A9C5',
+
+    // Neutrals
+    gray: '#9AA9BA',
+    lightGray: '#223142',
+    darkGray: '#101722',
+    placeholder: '#718196',
+
     // Specific UI
-    cardHighlight: '#272E40',
-    tabBar: '#191E2C',
-    track: 'rgba(255, 255, 255, 0.12)',
-    
+    tabBar: '#151F2C',
+    track: 'rgba(232, 237, 243, 0.10)',
+
     // Standard Expo properties
     tint: tintColorDark,
-    tabIconDefault: '#64748B',
+    tabIconDefault: '#718196',
     tabIconSelected: tintColorDark,
   },
 };
+
+export type ThemeColors = typeof Colors.dark;

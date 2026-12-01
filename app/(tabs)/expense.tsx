@@ -1,4 +1,5 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useResponsive } from "@/hooks/use-responsive";
 import { db } from '@/utils/firebase';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -11,12 +12,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -24,6 +25,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ProfileImageDisplay } from '../../components/ProfileImageDisplay';
 import { ProfileModal } from '../../components/ProfileModal';
+import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Colors } from '../../constants/Colors';
 import { ThemeTokens } from '../../constants/ThemeTokens';
@@ -45,14 +47,14 @@ interface Category {
   color: string;
 }
 
-const expenseCategories: Category[] = [
-  { id: 'food', name: 'Food', icon: 'restaurant', color: '#FF6B6B' },
-  { id: 'supplements', name: 'Supplements', icon: 'local-drink', color: '#4ECDC4' },
-  { id: 'equipment', name: 'Equipment', icon: 'fitness-center', color: '#45B7D1' },
-  { id: 'clothing', name: 'Clothing', icon: 'checkroom', color: '#FF9F43' },
-  { id: 'membership', name: 'Membership', icon: 'card-membership', color: '#5F27CD' },
-  { id: 'services', name: 'Services', icon: 'room-service', color: '#FF6B6B' },
-  { id: 'other', name: 'Other', icon: 'add-circle', color: '#A1A1AA' },
+const BASE_EXPENSE_CATEGORIES: Omit<Category, 'color'>[] = [
+  { id: 'food', name: 'Food', icon: 'restaurant' },
+  { id: 'supplements', name: 'Supplements', icon: 'local-drink' },
+  { id: 'equipment', name: 'Equipment', icon: 'fitness-center' },
+  { id: 'clothing', name: 'Clothing', icon: 'checkroom' },
+  { id: 'membership', name: 'Membership', icon: 'card-membership' },
+  { id: 'services', name: 'Services', icon: 'room-service' },
+  { id: 'other', name: 'Other', icon: 'add-circle' },
 ];
 
 export default function ExpenseScreen() {
@@ -78,6 +80,24 @@ export default function ExpenseScreen() {
   const theme = useColorScheme() ?? 'dark';
   const colors = Colors[theme];
   const styles = useMemo(() => getStyles(colors), [colors]);
+  const expenseCategories: Category[] = useMemo(() => {
+    const colorMap: Record<string, string> = {
+      food: colors.error,
+      supplements: colors.primary,
+      equipment: colors.info,
+      clothing: colors.warning,
+      membership: colors.secondary,
+      services: colors.success,
+      other: colors.gray,
+    };
+    return BASE_EXPENSE_CATEGORIES.map((cat) => ({
+      ...cat,
+      color: colorMap[cat.id] || colors.gray,
+    }));
+  }, [colors]);
+  const { isWide, isDesktop, isLargeDesktop, showSidebar } = useResponsive();
+  const useTwoColumns = isDesktop || isLargeDesktop;
+  const webClickable = Platform.OS === 'web' ? ({ cursor: 'pointer', userSelect: 'none' } as const) : undefined;
 
   useEffect(() => {
     if (user?.monthly_budget) {
@@ -303,151 +323,261 @@ export default function ExpenseScreen() {
     </View>
   );
 
-  return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header Section */}
-        <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
-          <View style={styles.headerTextContainer}>
-            <Text style={styles.title}>Ledger</Text>
-            <Text style={styles.subtitle}>Track your fitness expenses</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <ThemeToggle size={20} />
-            <View style={styles.profileImageWrap}>
-              <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
-            </View>
-          </View>
-        </Animated.View>
-
-        {/* Budget Overview Card */}
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
-          <Card style={styles.budgetCard}>
-            <View style={styles.budgetHeader}>
-              <View>
-                <Text style={styles.budgetLabel}>Monthly Budget</Text>
-                <Text style={[styles.budgetAmount, isOverBudget && { color: colors.error }]}>
-                  ₹{monthlyBudget.toLocaleString()}
-                </Text>
-              </View>
-              <TouchableOpacity style={styles.editPill} onPress={() => { setNewBudget(monthlyBudget.toString()); setEditBudgetModalVisible(true); }}>
-                <MaterialIcons name="edit" size={14} color={colors.text} />
-                <Text style={styles.editPillText}>Edit</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.progressContainer}>
-              <View style={styles.progressHeaderRow}>
-                <Text style={styles.progressText}>Spent: ₹{totalMonthlyExpenses.toLocaleString()}</Text>
-                <Text style={[styles.progressText, isOverBudget && { color: colors.error }]}>{Math.min(monthlyBudgetUsed, 100).toFixed(0)}%</Text>
-              </View>
-              <View style={styles.progressBar}>
-                <View 
-                  style={[
-                    styles.progressFill, 
-                    { 
-                      width: `${Math.min(monthlyBudgetUsed, 100)}%`,
-                      backgroundColor: isOverBudget ? colors.error : colors.primary
-                    }
-                  ]} 
-                />
-              </View>
-            </View>
-          </Card>
-        </Animated.View>
-
-        {/* Date Selector */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <View style={styles.dateSelector}>
-            <TouchableOpacity onPress={() => changeDate(-1)} style={styles.dateButton}>
-              <MaterialIcons name="chevron-left" size={24} color={colors.text} />
-            </TouchableOpacity>
-            <Text style={styles.dateText}>
-              {selectedDate.toDateString() === new Date().toDateString() ? 'Today, ' : ''}
-              {formatDisplayDate(selectedDate)}
+  const budgetCardNode = (
+    <Animated.View entering={FadeInDown.delay(100).springify()}>
+      <Card style={styles.budgetCard}>
+        <View style={styles.budgetHeader}>
+          <View>
+            <Text style={styles.budgetLabel}>Monthly Budget</Text>
+            <Text style={[styles.budgetAmount, isOverBudget && { color: colors.error }]}>
+              ₹{monthlyBudget.toLocaleString()}
             </Text>
-            <TouchableOpacity onPress={() => changeDate(1)} style={styles.dateButton}>
-              <MaterialIcons name="chevron-right" size={24} color={colors.text} />
-            </TouchableOpacity>
           </View>
-        </Animated.View>
+          <TouchableOpacity style={[styles.editPill, webClickable]} onPress={() => { setNewBudget(monthlyBudget.toString()); setEditBudgetModalVisible(true); }}>
+            <MaterialIcons name="edit" size={14} color={colors.text} />
+            <Text style={styles.editPillText}>Edit</Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* Filter Categories */}
-        <Animated.View entering={FadeInDown.delay(300).springify()}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Transactions</Text>
+        <View style={styles.progressContainer}>
+          <View style={styles.progressHeaderRow}>
+            <Text style={styles.progressText}>Spent: ₹{totalMonthlyExpenses.toLocaleString()}</Text>
+            <Text style={[styles.progressText, isOverBudget && { color: colors.error }]}>{Math.min(monthlyBudgetUsed, 100).toFixed(0)}%</Text>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesContainer}>
-            <TouchableOpacity 
-              style={[styles.categoryPill, selectedCategoryFilter === 'all' && styles.selectedCategoryPill]}
-              onPress={() => setSelectedCategoryFilter('all')}
-            >
-              <Text style={[styles.categoryPillText, selectedCategoryFilter === 'all' && styles.selectedCategoryPillText]}>All</Text>
-            </TouchableOpacity>
-            {expenseCategories.map((cat) => (
-              <TouchableOpacity 
-                key={cat.id}
-                style={[styles.categoryPill, selectedCategoryFilter === cat.id && styles.selectedCategoryPill]}
-                onPress={() => setSelectedCategoryFilter(cat.id)}
-              >
-                <MaterialIcons name={cat.icon as any} size={16} color={selectedCategoryFilter === cat.id ? colors.background : cat.color} />
-                <Text style={[styles.categoryPillText, selectedCategoryFilter === cat.id && styles.selectedCategoryPillText]}>{cat.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </Animated.View>
+          <View style={styles.progressBar}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${Math.min(monthlyBudgetUsed, 100)}%`,
+                  backgroundColor: isOverBudget ? colors.error : colors.primary
+                }
+              ]}
+            />
+          </View>
+        </View>
 
-        {/* Transaction List */}
-        <Animated.View entering={FadeInDown.delay(400).springify()}>
-          <Card style={styles.transactionsCard} noPadding>
-            {loading ? (
-              <ActivityIndicator size="large" color={colors.primary} style={{ padding: 40 }} />
-            ) : filteredExpenses.length > 0 ? (
-              <View>
-                {filteredExpenses.map((item: any, index) => (
-                  <View key={item?.id || item?.date || index}>
-                    {renderExpenseItem({ item })}
-                    {index < filteredExpenses.length - 1 && <View style={styles.separator} />}
+        {totalMonthlyExpenses > 0 && (() => {
+          const currentMonthPrefix = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}`;
+          const monthItems = allExpenses.filter((e) => e.date?.startsWith(currentMonthPrefix));
+          const byCat: Record<string, number> = {};
+          monthItems.forEach((e) => {
+            const key = (e.category || 'Other').toLowerCase();
+            byCat[key] = (byCat[key] || 0) + Number(e.amount || 0);
+          });
+          const breakdown = expenseCategories
+            .map((cat) => ({ ...cat, total: byCat[cat.name.toLowerCase()] || 0 }))
+            .filter((c) => c.total > 0)
+            .sort((a, b) => b.total - a.total);
+          if (breakdown.length === 0) return null;
+          return (
+            <View style={styles.breakdownSection}>
+              <View style={styles.breakdownTrack}>
+                {breakdown.map((cat) => (
+                  <View
+                    key={cat.id}
+                    style={[
+                      styles.breakdownSegment,
+                      {
+                        width: `${Math.max((cat.total / totalMonthlyExpenses) * 100, 2)}%`,
+                        backgroundColor: cat.color,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={styles.breakdownLegend}>
+                {breakdown.slice(0, 4).map((cat) => (
+                  <View key={cat.id} style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: cat.color }]} />
+                    <Text style={styles.legendText}>
+                      {cat.name} ({Math.round((cat.total / totalMonthlyExpenses) * 100)}%)
+                    </Text>
                   </View>
                 ))}
               </View>
+            </View>
+          );
+        })()}
+      </Card>
+    </Animated.View>
+  );
+
+  const dateSelectorNode = (
+    <Animated.View entering={FadeInDown.delay(200).springify()}>
+      <View style={styles.dateSelector}>
+        <TouchableOpacity onPress={() => changeDate(-1)} style={[styles.dateButton, webClickable]}>
+          <MaterialIcons name="chevron-left" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.dateText}>
+          {selectedDate.toDateString() === new Date().toDateString() ? 'Today, ' : ''}
+          {formatDisplayDate(selectedDate)}
+        </Text>
+        <TouchableOpacity onPress={() => changeDate(1)} style={[styles.dateButton, webClickable]}>
+          <MaterialIcons name="chevron-right" size={24} color={colors.text} />
+        </TouchableOpacity>
+      </View>
+    </Animated.View>
+  );
+
+  const categoriesFilterNode = (
+    <Animated.View entering={FadeInDown.delay(300).springify()}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>{useTwoColumns ? 'Filter by Category' : 'Transactions'}</Text>
+      </View>
+      {useTwoColumns ? (
+        <View style={styles.desktopCategoriesWrap}>
+          <TouchableOpacity
+            style={[styles.categoryPill, selectedCategoryFilter === 'all' && styles.selectedCategoryPill, webClickable]}
+            onPress={() => setSelectedCategoryFilter('all')}
+          >
+            <Text style={[styles.categoryPillText, selectedCategoryFilter === 'all' && styles.selectedCategoryPillText]}>All</Text>
+          </TouchableOpacity>
+          {expenseCategories.map((cat) => (
+            <TouchableOpacity
+              key={cat.id}
+              style={[styles.categoryPill, selectedCategoryFilter === cat.id && styles.selectedCategoryPill, webClickable]}
+              onPress={() => setSelectedCategoryFilter(cat.id)}
+            >
+              <MaterialIcons name={cat.icon as any} size={16} color={selectedCategoryFilter === cat.id ? colors.background : cat.color} />
+              <Text style={[styles.categoryPillText, selectedCategoryFilter === cat.id && styles.selectedCategoryPillText]}>{cat.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesContainer}>
+          <TouchableOpacity
+            style={[styles.categoryPill, selectedCategoryFilter === 'all' && styles.selectedCategoryPill, webClickable]}
+            onPress={() => setSelectedCategoryFilter('all')}
+          >
+            <Text style={[styles.categoryPillText, selectedCategoryFilter === 'all' && styles.selectedCategoryPillText]}>All</Text>
+          </TouchableOpacity>
+          {expenseCategories.map((cat) => (
+            <TouchableOpacity
+              key={cat.id}
+              style={[styles.categoryPill, selectedCategoryFilter === cat.id && styles.selectedCategoryPill, webClickable]}
+              onPress={() => setSelectedCategoryFilter(cat.id)}
+            >
+              <MaterialIcons name={cat.icon as any} size={16} color={selectedCategoryFilter === cat.id ? colors.background : cat.color} />
+              <Text style={[styles.categoryPillText, selectedCategoryFilter === cat.id && styles.selectedCategoryPillText]}>{cat.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+    </Animated.View>
+  );
+
+  const transactionsNode = (
+    <Animated.View entering={FadeInDown.delay(400).springify()}>
+      {useTwoColumns && (
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Transactions</Text>
+        </View>
+      )}
+      <Card style={styles.transactionsCard} noPadding>
+        {loading ? (
+          <ActivityIndicator size="large" color={colors.primary} style={{ padding: 40 }} />
+        ) : filteredExpenses.length > 0 ? (
+          <View>
+            {filteredExpenses.map((item: any, index) => (
+              <View key={item?.id || item?.date || index}>
+                {renderExpenseItem({ item })}
+                {index < filteredExpenses.length - 1 && <View style={styles.separator} />}
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.emptyState}>
+            <MaterialIcons name="receipt-long" size={48} color={colors.border} />
+            <Text style={styles.emptyStateText}>No transactions</Text>
+            <Text style={styles.emptyStateSubtext}>No expenses logged for this date.</Text>
+          </View>
+        )}
+      </Card>
+    </Animated.View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, showSidebar && styles.desktopScrollContent]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ResponsiveContainer>
+          {/* Header Section */}
+          <Animated.View entering={FadeInDown.duration(400).springify()} style={styles.header}>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.title}>Ledger</Text>
+              <Text style={styles.subtitle}>Track your fitness expenses</Text>
+            </View>
+            {showSidebar ? (
+              <Button
+                title="Add Expense"
+                onPress={openModal}
+                size="sm"
+                icon={<Ionicons name="add" size={20} color={colors.onPrimary} />}
+              />
             ) : (
-              <View style={styles.emptyState}>
-                <MaterialIcons name="receipt-long" size={48} color={colors.border} />
-                <Text style={styles.emptyStateText}>No transactions</Text>
-                <Text style={styles.emptyStateSubtext}>No expenses logged for this date.</Text>
+              <View style={styles.headerActions}>
+                <ThemeToggle size={20} />
+                <View style={styles.profileImageWrap}>
+                  <ProfileImageDisplay size={44} onPress={() => setIsProfileModalVisible(true)} profileImageUrl={user?.profile_image_url} />
+                </View>
               </View>
             )}
-          </Card>
-        </Animated.View>
+          </Animated.View>
 
-        <View style={styles.bottomPadding} />
+          {useTwoColumns ? (
+            <View style={styles.desktopGrid}>
+              <View style={styles.desktopLeftCol}>
+                {budgetCardNode}
+                {dateSelectorNode}
+                {categoriesFilterNode}
+              </View>
+              <View style={styles.desktopRightCol}>
+                {transactionsNode}
+              </View>
+            </View>
+          ) : (
+            <>
+              {budgetCardNode}
+              {dateSelectorNode}
+              {categoriesFilterNode}
+              {transactionsNode}
+            </>
+          )}
+
+          <View style={[styles.bottomPadding, showSidebar && { height: 48 }]} />
+        </ResponsiveContainer>
       </ScrollView>
 
-      {/* FAB */}
-      <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.fabContainer}>
-        <Button 
-          title="Add Expense" 
-          onPress={openModal} 
-          style={styles.fabButton}
-          icon={<Ionicons name="add" size={24} color={theme === 'dark' ? colors.background : '#fff'} />}
-        />
-      </Animated.View>
+      {/* FAB (mobile / native) */}
+      {!showSidebar && (
+        <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.fabContainer}>
+          <Button
+            title="Add Expense"
+            onPress={openModal}
+            style={styles.fabButton}
+            icon={<Ionicons name="add" size={22} color={colors.onPrimary} />}
+          />
+        </Animated.View>
+      )}
 
       {/* Add Expense Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
+      <Modal visible={modalVisible} animationType={isWide ? 'fade' : 'slide'} transparent={true} onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardAvoidingView}
         >
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => { Keyboard.dismiss(); setModalVisible(false); }}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={styles.modalContent}>
+          <View style={[styles.modalOverlay, isWide && styles.desktopModalOverlay]}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => { Keyboard.dismiss(); setModalVisible(false); }}
+            />
+            <View style={[styles.modalContent, isWide && styles.desktopModalContent]}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>New Expense</Text>
-                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeIcon}>
+                <TouchableOpacity onPress={() => setModalVisible(false)} style={[styles.closeIcon, webClickable]}>
                   <MaterialIcons name="close" size={24} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -506,14 +636,15 @@ export default function ExpenseScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardAvoidingView}
         >
-          <View style={[styles.modalOverlay, { justifyContent: 'center' }]}>
-            <TouchableWithoutFeedback onPress={() => { Keyboard.dismiss(); setEditBudgetModalVisible(false); }}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={styles.dialogContent}>
+          <View style={[styles.modalOverlay, { justifyContent: 'center', alignItems: 'center' }]}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => { Keyboard.dismiss(); setEditBudgetModalVisible(false); }}
+            />
+            <View style={[styles.dialogContent, isWide && styles.desktopDialogContent]}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Edit Budget</Text>
-                <TouchableOpacity onPress={() => setEditBudgetModalVisible(false)} style={styles.closeIcon}>
+                <TouchableOpacity onPress={() => setEditBudgetModalVisible(false)} style={[styles.closeIcon, webClickable]}>
                   <MaterialIcons name="close" size={24} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -548,17 +679,32 @@ export default function ExpenseScreen() {
 
 const getStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { paddingHorizontal: ThemeTokens.spacing.lg, paddingTop: 60 },
+  scrollContent: { paddingHorizontal: ThemeTokens.spacing.lg, paddingTop: 48 },
+  desktopScrollContent: { paddingHorizontal: ThemeTokens.spacing.xl, paddingTop: ThemeTokens.spacing.xl },
+  desktopGrid: { flexDirection: 'row', gap: ThemeTokens.spacing.xl, alignItems: 'flex-start' },
+  desktopLeftCol: { flex: 1, maxWidth: 420 },
+  desktopRightCol: { flex: 1.5, minWidth: 0 },
+  desktopCategoriesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 16 },
+  desktopModalOverlay: { justifyContent: 'center', alignItems: 'center', padding: ThemeTokens.spacing.lg },
+  desktopModalContent: { maxWidth: 520, width: '100%', borderRadius: ThemeTokens.radius.xl },
+  desktopDialogContent: { maxWidth: 420, width: '100%' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: ThemeTokens.spacing.lg },
   headerTextContainer: { flex: 1 },
-  title: { fontSize: ThemeTokens.typography.display, fontWeight: '800', color: colors.text, letterSpacing: -0.5 },
-  subtitle: { fontSize: ThemeTokens.typography.body, color: colors.textSecondary, marginTop: 4 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  profileImageWrap: { padding: 2, borderRadius: 99, borderWidth: 2, borderColor: colors.border },
-  budgetCard: { padding: ThemeTokens.spacing.lg, marginBottom: ThemeTokens.spacing.xl, backgroundColor: colors.cardHighlight },
-  budgetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  budgetLabel: { fontSize: 14, color: colors.textSecondary, fontWeight: '500', marginBottom: 4 },
-  budgetAmount: { fontSize: 36, fontWeight: '800', color: colors.text },
+  title: { ...ThemeTokens.textStyles.screenTitle, color: colors.text },
+  subtitle: { ...ThemeTokens.textStyles.secondary, color: colors.textSecondary, marginTop: 4 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  profileImageWrap: { padding: 2, borderRadius: 99, borderWidth: 1.5, borderColor: colors.border },
+  budgetCard: { padding: ThemeTokens.spacing.lg, marginBottom: ThemeTokens.spacing.lg, backgroundColor: colors.card },
+  budgetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
+  budgetLabel: { ...ThemeTokens.textStyles.label, color: colors.textSecondary, marginBottom: 4 },
+  budgetAmount: { ...ThemeTokens.textStyles.stat, fontSize: 32, color: colors.text },
+  breakdownSection: { marginTop: ThemeTokens.spacing.md, paddingTop: ThemeTokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
+  breakdownTrack: { height: 6, borderRadius: 3, backgroundColor: colors.track, flexDirection: 'row', overflow: 'hidden', gap: 2, marginBottom: 10 },
+  breakdownSegment: { height: '100%', borderRadius: 2 },
+  breakdownLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 7, height: 7, borderRadius: 4 },
+  legendText: { ...ThemeTokens.textStyles.caption, color: colors.textSecondary },
   editPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 6, borderRadius: ThemeTokens.radius.full, borderWidth: 1, borderColor: colors.border, gap: 4 },
   editPillText: { fontSize: 12, fontWeight: '600', color: colors.text },
   progressContainer: { marginTop: 8 },
@@ -589,8 +735,8 @@ const getStyles = (colors: any) => StyleSheet.create({
   emptyState: { padding: 40, alignItems: 'center', justifyContent: 'center' },
   emptyStateText: { fontSize: 16, fontWeight: '600', color: colors.text, marginTop: 12, marginBottom: 4 },
   emptyStateSubtext: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
-  fabContainer: { position: 'absolute', bottom: 100, right: 20 },
-  fabButton: { elevation: 8, shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12 },
+  fabContainer: { position: 'absolute', bottom: 92, right: 20 },
+  fabButton: { ...ThemeTokens.shadow.button },
   bottomPadding: { height: 140 },
 
   /* Modal */
